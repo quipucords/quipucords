@@ -80,8 +80,8 @@ help:
 	@echo "  serve-swagger                 to run the openapi/swagger ui for quipucords"
 	@echo "  build-container               to build the container image for quipucords"
 	@echo "  check-db-migrations-needed    to check if new migration files are required"
-	@echo "  generate-fact-dictionary      to regenerate docs/fact-dictionary.md"
-	@echo "  test-fact-dictionary          to check docs/fact-dictionary.md is up to date"
+	@echo "  generate-fact-dictionary      to regenerate docs/fact-dictionary.{md,json}"
+	@echo "  test-fact-dictionary          to check docs/fact-dictionary.{md,json} are up to date"
 	@echo "  update-lockfiles		       update all 'lockfiles'"
 	@echo "  bump-version                  to bump the project version (VERSION=x.y.z or SEGMENT=major|minor|patch)"
 

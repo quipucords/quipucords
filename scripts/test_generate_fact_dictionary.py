@@ -1,5 +1,7 @@
 """Tests for the fact dictionary generator script."""
 
+import json
+
 import pytest
 
 from scripts.generate_fact_dictionary import (
@@ -11,12 +13,14 @@ from scripts.generate_fact_dictionary import (
     _commands_for,
     _describe_expression,
     attach_fingerprints,
+    build_data,
     collect_facts,
-    compare_document,
-    create_document_file,
+    compare_documents,
+    create_document_files,
     fingerprint_mappings,
-    generate_document,
+    generate_documents,
     render_document,
+    render_json,
 )
 
 ALL_SOURCE_TYPES = (
@@ -197,45 +201,123 @@ class TestAttachFingerprints:
         assert facts["network"][0].fingerprint_facts == []
 
 
+EMPTY_DATA = {
+    "version": "9.9.9",
+    "sources": {source_type: {} for source_type in ALL_SOURCE_TYPES},
+}
+
+
+class TestStructuredData:
+    """Tests for the JSON form, which the Markdown is rendered from."""
+
+    def test_shape(self):
+        """Facts are keyed by name, one value per field."""
+        data = build_data(collect_facts(), "9.9.9")
+        assert data["version"] == "9.9.9"
+        assert set(data["sources"]) == set(ALL_SOURCE_TYPES)
+
+        fact = data["sources"]["network"]["cpu_count"]
+        assert set(fact) == {"role", "collected_by", "internal", "fingerprint_facts"}
+        assert fact["role"] == "cpu"
+        assert fact["internal"] is False
+
+    def test_fingerprint_facts_is_a_mapping(self):
+        """Mappings are {fingerprint fact: nested raw key}, not a blob."""
+        facts = collect_facts()
+        attach_fingerprints(facts, fingerprint_mappings())
+        data = build_data(facts, "9.9.9")
+
+        assert data["sources"]["network"]["cpu_count"]["fingerprint_facts"] == {
+            "cpu_count": ""
+        }
+        # A nested mapping records the key it actually came from.
+        assert data["sources"]["openshift"]["node__capacity"]["fingerprint_facts"] == {
+            "cpu_count": "node__capacity__cpu"
+        }
+
+    def test_internal_facts_are_flagged(self):
+        """A consumer should not need to know the naming convention."""
+        data = build_data(collect_facts(), "9.9.9")
+        network = data["sources"]["network"]
+        assert network["internal_have_dmidecode"]["internal"] is True
+        assert network["cpu_count"]["internal"] is False
+
+    def test_json_is_valid_and_round_trips(self):
+        """The serialised form parses back to the same structure."""
+        data = build_data(collect_facts(), "9.9.9")
+        assert json.loads(render_json(data)) == data
+
+
 class TestDocument:
-    """Tests for rendering, writing and comparing the document."""
+    """Tests for rendering, writing and comparing the artifacts."""
 
     def test_render_includes_version_and_sources(self):
         """The rendered doc stamps the version and covers every source."""
-        document = render_document(
-            {source_type: [] for source_type in ALL_SOURCE_TYPES}, "9.9.9"
-        )
+        document = render_document(EMPTY_DATA)
         assert "version: **9.9.9**" in document
         # Headings use the source type names the Discovery UI shows.
         for label in SOURCE_LABELS.values():
             assert f"## {label}" in document
 
+    def test_markdown_is_rendered_from_the_structured_data(self):
+        """The table reflects the JSON, so the two cannot disagree."""
+        data = {
+            "version": "9.9.9",
+            "sources": {
+                **EMPTY_DATA["sources"],
+                "network": {
+                    "a_fact": {
+                        "role": "a_role",
+                        "collected_by": "`echo hi`",
+                        "internal": False,
+                        "fingerprint_facts": {"fp": "", "fp2": "nested__key"},
+                    }
+                },
+            },
+        }
+        document = render_document(data)
+        assert (
+            "| `a_fact` | a_role | `fp`, `fp2` (via `nested__key`) | `echo hi` |"
+            in document
+        )
+
     def test_generation_is_deterministic(self):
-        """Generating twice produces identical output."""
-        assert generate_document() == generate_document()
+        """Generating twice produces identical output for both artifacts."""
+        assert generate_documents() == generate_documents()
 
-    def test_compare_passes_for_current_document(self, tmp_path):
-        """compare exits 0 when the file matches a fresh generation."""
+    def test_compare_passes_for_current_documents(self, tmp_path):
+        """compare exits 0 when both files match a fresh generation."""
         path = tmp_path / "fact-dictionary.md"
-        create_document_file(path)
-        compare_document(path)
+        create_document_files(path)
+        assert (tmp_path / "fact-dictionary.json").is_file()
+        compare_documents(path)
 
-    def test_compare_fails_for_stale_document(self, tmp_path, capsys):
-        """compare exits non-zero, naming the fix and showing the diff."""
+    @pytest.mark.parametrize("stale_suffix", [".md", ".json"])
+    def test_compare_fails_when_either_is_stale(self, tmp_path, capsys, stale_suffix):
+        """Staleness in either artifact fails, naming the fix."""
         path = tmp_path / "fact-dictionary.md"
-        path.write_text("# stale\n")
+        create_document_files(path)
+        (tmp_path / f"fact-dictionary{stale_suffix}").write_text("stale\n")
+
         with pytest.raises(SystemExit) as exc_info:
-            compare_document(path)
+            compare_documents(path)
         assert exc_info.value.code == 1
 
         stderr = capsys.readouterr().err
         assert FIX_COMMAND in stderr
-        assert "Discovery Facts Data Dictionary" in stderr  # the diff
+        assert f"fact-dictionary{stale_suffix}" in stderr
 
-    def test_compare_fails_for_missing_document(self, tmp_path, capsys):
-        """compare exits non-zero, naming the fix, when the file is absent."""
+    @pytest.mark.parametrize("missing_suffix", [".md", ".json"])
+    def test_compare_fails_when_either_is_missing(
+        self, tmp_path, capsys, missing_suffix
+    ):
+        """A missing artifact fails, naming the fix."""
+        path = tmp_path / "fact-dictionary.md"
+        create_document_files(path)
+        (tmp_path / f"fact-dictionary{missing_suffix}").unlink()
+
         with pytest.raises(SystemExit) as exc_info:
-            compare_document(tmp_path / "nope.md")
+            compare_documents(path)
         assert exc_info.value.code == 1
         assert FIX_COMMAND in capsys.readouterr().err
 
@@ -247,18 +329,18 @@ class TestDocument:
         path = tmp_path / "fact-dictionary.md"
         path.write_text("# stale\n")
         with pytest.raises(SystemExit):
-            compare_document(path)
+            compare_documents(path)
 
         stdout = capsys.readouterr().out
         assert stdout.startswith(f"::error title={ERROR_TITLE}::")
         assert FIX_COMMAND in stdout
 
-    def test_checked_in_document_is_current(self):
-        """docs/fact-dictionary.md in the repo matches the code."""
+    @pytest.mark.parametrize("suffix", [".md", ".json"])
+    def test_checked_in_documents_are_current(self, suffix):
+        """Both checked-in artifacts match the code."""
         from scripts.generate_fact_dictionary import REPO_ROOT
 
-        checked_in = REPO_ROOT / "docs" / "fact-dictionary.md"
-        assert checked_in.read_text() == generate_document(), (
-            "docs/fact-dictionary.md is out of date; "
-            "run 'make generate-fact-dictionary'"
+        checked_in = REPO_ROOT / "docs" / f"fact-dictionary{suffix}"
+        assert checked_in.read_text() == generate_documents()[suffix], (
+            f"docs/fact-dictionary{suffix} is out of date; run '{FIX_COMMAND}'"
         )

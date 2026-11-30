@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 import difflib
+import json
 import os
 import re
 import sys
@@ -437,6 +438,40 @@ def attach_fingerprints(all_facts, mappings):
 # ---------------------------------------------------------------------------
 
 
+def build_data(all_facts, version):
+    """Build the structured document: the canonical form of the dictionary.
+
+    Keyed by fact name with one value per field, so that a diff between two
+    releases points at the fact and field that changed rather than at a
+    rewritten table row. The Markdown is rendered from this, never alongside
+    it, so the two artifacts cannot disagree.
+    """
+    sources = {}
+    for source_type in SOURCE_LABELS:
+        sources[source_type] = {
+            fact.name: {
+                "role": fact.role,
+                "collected_by": fact.collected_by,
+                "internal": fact.is_internal,
+                # {fingerprint fact: nested raw key it came from, or ""}.
+                # A mapping rather than a formatted string: one line per
+                # mapping in a diff, and nothing for a reader to re-parse.
+                "fingerprint_facts": {
+                    name: via for name, via in fact.fingerprint_facts
+                },
+            }
+            # Order is whatever each collector produced; it is already
+            # deterministic, and re-sorting here would churn the Markdown.
+            for fact in all_facts[source_type]
+        }
+    return {"version": version, "sources": sources}
+
+
+def render_json(data):
+    """Serialise the structured document."""
+    return json.dumps(data, indent=2) + "\n"
+
+
 def _table(facts):
     """Render facts as a Markdown table."""
     lines = [
@@ -447,20 +482,19 @@ def _table(facts):
         "| Raw fact | Role | Fingerprint fact | Collected by: |",
         "| --- | --- | --- | :--- |",
     ]
-    for fact in facts:
+    for name, fact in facts:
         fingerprints = ", ".join(
-            f"`{name}`" + (f" (via `{via}`)" if via else "")
-            for name, via in fact.fingerprint_facts
+            f"`{fingerprint}`" + (f" (via `{via}`)" if via else "")
+            for fingerprint, via in fact["fingerprint_facts"].items()
         )
-        collected_by = fact.collected_by.replace("|", "\\|")
-        lines.append(
-            f"| `{fact.name}` | {fact.role} | {fingerprints} | {collected_by} |"
-        )
+        collected_by = fact["collected_by"].replace("|", "\\|")
+        lines.append(f"| `{name}` | {fact['role']} | {fingerprints} | {collected_by} |")
     return lines
 
 
-def render_document(all_facts, version):
-    """Render the complete data dictionary as Markdown."""
+def render_document(data):
+    """Render the structured document as Markdown."""
+    version = data["version"]
     lines = [
         "# Red Hat Asset Discovery Facts Data Dictionary",
         "",
@@ -477,14 +511,19 @@ def render_document(all_facts, version):
         "Red Hat Asset Discovery is available at:",
         "",
         "* `https://raw.githubusercontent.com/quipucords/quipucords/<version>/docs/fact-dictionary.md`",
-        "* `GET /api/v2/fact-dictionary/` on a running Red Hat Asset Discovery server",
+        "* `GET /api/v2/fact-dictionary/` with `Accept: text/markdown`, on a",
+        "  running Red Hat Asset Discovery server",
+        "",
+        "`docs/fact-dictionary.json` alongside it holds the same content in",
+        "structured form, for tooling and for diffing two releases. That is",
+        "what the same endpoint returns by default, without an `Accept` header.",
         "",
     ]
 
     for source_type, label in SOURCE_LABELS.items():
-        facts = all_facts[source_type]
-        public = [fact for fact in facts if not fact.is_internal]
-        internal = [fact for fact in facts if fact.is_internal]
+        facts = list(data["sources"][source_type].items())
+        public = [item for item in facts if not item[1]["internal"]]
+        internal = [item for item in facts if item[1]["internal"]]
 
         lines += [f"## {label}", "", f"{len(public)} facts.", ""]
         lines += _table(public)
@@ -503,20 +542,33 @@ def render_document(all_facts, version):
     return "\n".join(lines).rstrip() + "\n"
 
 
-def generate_document():
-    """Generate the data dictionary document."""
+def generate_documents():
+    """Generate both artifacts.
+
+    :returns: ``{".md": <markdown>, ".json": <json>}``, both derived from the
+        same structured data in a single pass.
+    """
     setup_django()
 
     from quipucords.release import infer_version
 
     all_facts = collect_facts()
     attach_fingerprints(all_facts, fingerprint_mappings())
-    return render_document(all_facts, infer_version())
+    data = build_data(all_facts, infer_version())
+    return {".md": render_document(data), ".json": render_json(data)}
 
 
-def create_document_file(file_path):
-    """Write the data dictionary to ``file_path``."""
-    Path(file_path).write_text(generate_document())
+def _paths_for(md_path):
+    """Pair the Markdown path with its JSON companion."""
+    md = Path(md_path)
+    return {".md": md, ".json": md.with_suffix(".json")}
+
+
+def create_document_files(md_path):
+    """Write both artifacts, deriving the JSON path from the Markdown one."""
+    documents = generate_documents()
+    for suffix, path in _paths_for(md_path).items():
+        path.write_text(documents[suffix])
 
 
 def _fail(summary, detail=""):
@@ -538,31 +590,42 @@ def _fail(summary, detail=""):
     sys.exit(1)
 
 
-def compare_document(file_path):
-    """Exit non-zero if ``file_path`` does not match a freshly generated doc."""
-    generated = generate_document()
-    path = Path(file_path)
+def compare_documents(md_path):
+    """Exit non-zero if either artifact does not match a fresh generation."""
+    documents = generate_documents()
 
-    if not path.is_file():
-        _fail(f"{file_path} is missing.")
+    missing = []
+    stale = []
+    details = []
 
-    current = path.read_text()
-    if current == generated:
-        return
-
-    diff = "".join(
-        difflib.unified_diff(
-            current.splitlines(keepends=True),
-            generated.splitlines(keepends=True),
-            fromfile=f"{file_path} (checked in)",
-            tofile=f"{file_path} (expected)",
-            n=1,
+    for suffix, path in _paths_for(md_path).items():
+        if not path.is_file():
+            missing.append(str(path))
+            continue
+        current = path.read_text()
+        generated = documents[suffix]
+        if current == generated:
+            continue
+        stale.append(str(path))
+        details.append(
+            "".join(
+                difflib.unified_diff(
+                    current.splitlines(keepends=True),
+                    generated.splitlines(keepends=True),
+                    fromfile=f"{path} (checked in)",
+                    tofile=f"{path} (expected)",
+                    n=1,
+                )
+            )
         )
-    )
-    _fail(
-        f"{file_path} does not match the facts the code collects.",
-        f"Expected changes:\n{diff}",
-    )
+
+    if missing:
+        _fail(f"missing: {', '.join(missing)}")
+    if stale:
+        _fail(
+            f"{', '.join(stale)} does not match the facts the code collects.",
+            "Expected changes:\n" + "\n".join(details),
+        )
 
 
 if __name__ == "__main__":
@@ -570,10 +633,13 @@ if __name__ == "__main__":
     parser.add_argument(
         "command", choices=["docs", "compare"], help="Command to execute"
     )
-    parser.add_argument("file_path", help="Path to the file")
+    parser.add_argument(
+        "file_path",
+        help="Path to the Markdown file; the .json companion is derived from it",
+    )
     args = parser.parse_args()
 
     if args.command == "docs":
-        create_document_file(args.file_path)
+        create_document_files(args.file_path)
     elif args.command == "compare":
-        compare_document(args.file_path)
+        compare_documents(args.file_path)

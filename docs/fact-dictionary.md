@@ -13,7 +13,12 @@ The copy of this document matching a released version of
 Red Hat Asset Discovery is available at:
 
 * `https://raw.githubusercontent.com/quipucords/quipucords/<version>/docs/fact-dictionary.md`
-* `GET /api/v2/fact-dictionary/` on a running Red Hat Asset Discovery server
+* `GET /api/v2/fact-dictionary/` with `Accept: text/markdown`, on a
+  running Red Hat Asset Discovery server
+
+`docs/fact-dictionary.json` alongside it holds the same content in
+structured form, for tooling and for diffing two releases. That is
+what the same endpoint returns by default, without an `Accept` header.
 
 ## Network range
 
