@@ -28,6 +28,11 @@ HOST_METRICS_FALLBACK_HTTP_STATUSES = (401, 403, 404)
 class InspectTaskRunner(AnsibleTaskRunner):
     """Inspection phase task runner for ansible scanner."""
 
+    # Raw facts collected by calling the matching ``get_<fact>`` method.
+    COLLECTABLE_FACTS = ("instance_details", "hosts")
+    # Raw facts collected or computed outside the COLLECTABLE_FACTS loop.
+    DERIVED_FACTS = ("jobs", "comparison")
+
     HOST_FIELDS = [
         "name",
         "id",
@@ -190,8 +195,7 @@ class InspectTaskRunner(AnsibleTaskRunner):
         inspection_status = InspectResult.SUCCESS
 
         # Collect basic AAP instance details and current inventory
-        collectable_facts = ("instance_details", "hosts")
-        for fact in collectable_facts:
+        for fact in self.COLLECTABLE_FACTS:
             method = getattr(self, f"get_{fact}")
             try:
                 results[fact] = method()

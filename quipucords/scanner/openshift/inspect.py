@@ -27,6 +27,11 @@ class InspectTaskRunner(OpenShiftTaskRunner):
     )
     FAILURE_MESSAGE = "Unable to inspect OpenShift host."
 
+    # Cluster-level raw facts collected by the matching
+    # ``OpenShiftApi.retrieve_<fact>`` method, in addition to the "cluster" and
+    # "node" entity facts.
+    EXTRA_CLUSTER_FACTS = ("workloads", "operators", "rhacm_metrics")
+
     def execute_task(self):
         """Scan satellite manager and obtain host facts."""
         message, status = self.check_connection()
@@ -138,10 +143,9 @@ class InspectTaskRunner(OpenShiftTaskRunner):
         collect_ocp_workloads_enabled = (
             settings.QUIPUCORDS_FEATURE_FLAGS.is_feature_active("OCP_WORKLOADS")
         )
-        fact2method = (
-            ("workloads", ocp_client.retrieve_workloads),
-            ("operators", ocp_client.retrieve_operators),
-            ("rhacm_metrics", ocp_client.retrieve_rhacm_metrics),
+        fact2method = tuple(
+            (fact_name, getattr(ocp_client, f"retrieve_{fact_name}"))
+            for fact_name in self.EXTRA_CLUSTER_FACTS
         )
         extra_facts = {}
         for fact_name, api_method in fact2method:

@@ -25,6 +25,9 @@ logger = getLogger(__name__)
 class InspectTaskRunner(RHACSTaskRunner):
     """Inspection phase task runner for RHACS scanner."""
 
+    # Raw facts collected by calling the matching ``get_<fact>`` method.
+    COLLECTABLE_FACTS = ("secured_units_current", "secured_units_max")
+
     REQUEST_KWARGS = {
         "raise_for_status": True,
         "timeout": settings.QUIPUCORDS_INSPECT_TASK_TIMEOUT,
@@ -124,8 +127,7 @@ class InspectTaskRunner(RHACSTaskRunner):
         """Perform the actual inspect operations and progressively save results."""
         results = {}
         inspection_status = InspectResult.SUCCESS
-        collectable_facts = ("secured_units_current", "secured_units_max")
-        for fact in collectable_facts:
+        for fact in self.COLLECTABLE_FACTS:
             method = getattr(self, f"get_{fact}")
             try:
                 results[fact] = method()

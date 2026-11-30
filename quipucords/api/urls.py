@@ -22,6 +22,7 @@ from api.views import (
     deployments,
     details,
     download_report,
+    fact_dictionary,
     insights,
     jobs,
     lightspeed,
@@ -90,6 +91,7 @@ v2_urls = [
         ),
         name="hashicorp-vault-list",
     ),
+    path("fact-dictionary/", fact_dictionary, name="fact-dictionary"),
     *ROUTER_V2.urls,
     path("auth/lightspeed/login/", lightspeed_auth_login, name="lightspeed-auth-login"),
     path(
