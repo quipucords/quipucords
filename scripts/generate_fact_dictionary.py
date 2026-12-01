@@ -36,6 +36,13 @@ import yaml
 REPO_ROOT = Path(__file__).resolve().parent.parent
 ROLES_GLOB = "quipucords/scanner/network/runner/roles/*/tasks/main.yml"
 
+#: The only hand-written input: fact name -> human-readable description.
+DESCRIPTIONS_PATH = REPO_ROOT / "docs" / "fact-descriptions.yaml"
+
+#: Longest command shown in the Markdown table. Only affects the rendered
+#: document; fact-dictionary.json always carries the full command.
+MAX_COMMAND_CHARS = 100
+
 #: The one command that fixes any failure of the `compare` subcommand.
 FIX_COMMAND = "make generate-fact-dictionary"
 ERROR_TITLE = "Fact dictionary is out of date"
@@ -438,6 +445,60 @@ def attach_fingerprints(all_facts, mappings):
 # ---------------------------------------------------------------------------
 
 
+def load_descriptions(all_facts):
+    """Read the hand-written descriptions and check them against reality.
+
+    Descriptions are the one thing here that cannot be derived from the code,
+    so they are the one thing that can rot. The full fact list is already
+    known, so the mapping is validated in both directions: a key naming a
+    fact that does not exist is an error, and a public fact with no
+    description is reported as a coverage gap.
+    """
+    if not DESCRIPTIONS_PATH.is_file():
+        raise SystemExit(f"Error: {DESCRIPTIONS_PATH} is missing.")
+
+    described = yaml.safe_load(DESCRIPTIONS_PATH.read_text()) or {}
+    # Shown in messages; absolute when pointed outside the repo, as tests do.
+    relative = (
+        DESCRIPTIONS_PATH.relative_to(REPO_ROOT)
+        if DESCRIPTIONS_PATH.is_relative_to(REPO_ROOT)
+        else DESCRIPTIONS_PATH
+    )
+
+    unknown = []
+    for source_type, entries in described.items():
+        if source_type not in SOURCE_LABELS:
+            unknown.append(f"{source_type} (not a source type)")
+            continue
+        known = {fact.name for fact in all_facts[source_type]}
+        unknown += [
+            f"{source_type}.{name}" for name in entries or {} if name not in known
+        ]
+
+    if unknown:
+        raise SystemExit(
+            f"\nError: {relative} describes facts that do not exist:\n"
+            + "".join(f"  {entry}\n" for entry in sorted(unknown))
+            + "Remove them, or correct the name if the fact was renamed.\n"
+        )
+
+    missing = [
+        f"{source_type}.{fact.name}"
+        for source_type, facts in all_facts.items()
+        for fact in facts
+        if not fact.is_internal
+        and not (described.get(source_type) or {}).get(fact.name)
+    ]
+    if missing:
+        plural = "fact" if len(missing) == 1 else "facts"
+        sys.stderr.write(
+            f"Warning: {len(missing)} {plural} with no description in {relative}:\n"
+            + "".join(f"  {entry}\n" for entry in sorted(missing))
+        )
+
+    return described
+
+
 def build_data(all_facts, version):
     """Build the structured document: the canonical form of the dictionary.
 
@@ -446,10 +507,14 @@ def build_data(all_facts, version):
     rewritten table row. The Markdown is rendered from this, never alongside
     it, so the two artifacts cannot disagree.
     """
+    described = load_descriptions(all_facts)
+
     sources = {}
     for source_type in SOURCE_LABELS:
+        entries = described.get(source_type) or {}
         sources[source_type] = {
             fact.name: {
+                "description": entries.get(fact.name, ""),
                 "role": fact.role,
                 "collected_by": fact.collected_by,
                 "internal": fact.is_internal,
@@ -472,23 +537,46 @@ def render_json(data):
     return json.dumps(data, indent=2) + "\n"
 
 
+def _shorten(command):
+    """Trim an over-long command so it does not crush the other columns.
+
+    Commands run to 596 characters, and renderers set ``white-space: nowrap``
+    on ``<code>``, so one long cell claims its full natural width and leaves
+    Description a sliver. Markdown cannot set column widths, so the content
+    has to give. The untruncated value is always in fact-dictionary.json.
+    """
+    if len(command) <= MAX_COMMAND_CHARS:
+        return command
+
+    shortened = command[:MAX_COMMAND_CHARS].rstrip() + "..."
+    # Cutting mid-code-span would leave the backtick unclosed, which runs the
+    # code span on into the rest of the table. Close it.
+    if shortened.count("`") % 2:
+        shortened += "`"
+    return shortened
+
+
 def _table(facts):
     """Render facts as a Markdown table."""
     lines = [
-        # "Collected by:" goes last because it holds shell commands hundreds of
-        # characters long; trailing, it can run wide without squeezing the
-        # short columns. ":---" keeps its header left-aligned over them --
-        # without it the cell inherits the browser default of a centred <th>.
-        "| Raw fact | Role | Fingerprint fact | Collected by: |",
-        "| --- | --- | --- | :--- |",
+        # "Collected by:" goes last because even truncated it is the widest
+        # column; trailing, it can run wide without squeezing the short ones.
+        # ":---" keeps its header left-aligned over them -- without it the
+        # cell inherits the browser default of a centred <th>.
+        "| Raw fact | Description | Role | Fingerprint fact | Collected by: |",
+        "| --- | --- | --- | --- | :--- |",
     ]
     for name, fact in facts:
         fingerprints = ", ".join(
             f"`{fingerprint}`" + (f" (via `{via}`)" if via else "")
             for fingerprint, via in fact["fingerprint_facts"].items()
         )
-        collected_by = fact["collected_by"].replace("|", "\\|")
-        lines.append(f"| `{name}` | {fact['role']} | {fingerprints} | {collected_by} |")
+        collected_by = _shorten(fact["collected_by"]).replace("|", "\\|")
+        description = fact["description"].replace("|", "\\|")
+        lines.append(
+            f"| `{name}` | {description} | {fact['role']} "
+            f"| {fingerprints} | {collected_by} |"
+        )
     return lines
 
 
@@ -517,6 +605,7 @@ def render_document(data):
         "`docs/fact-dictionary.json` alongside it holds the same content in",
         "structured form, for tooling and for diffing two releases. That is",
         "what the same endpoint returns by default, without an `Accept` header.",
+        "It also carries the full text of any command truncated below.",
         "",
     ]
 

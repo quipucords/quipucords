@@ -19,174 +19,175 @@ Red Hat Asset Discovery is available at:
 `docs/fact-dictionary.json` alongside it holds the same content in
 structured form, for tooling and for diffing two releases. That is
 what the same endpoint returns by default, without an `Accept` header.
+It also carries the full text of any command truncated below.
 
 ## Network range
 
 125 facts.
 
-| Raw fact | Role | Fingerprint fact | Collected by: |
-| --- | --- | --- | :--- |
-| `azure_offer` | subman |  | `subscription-manager facts --list 2>/dev/null \| grep '^azure_offer:' \| sed -n -e 's/^azure_offer:\s*//p'` |
-| `cloud_provider` | cloud_provider | `cloud_provider` | post-processed by `cloud_provider.ProcessCloudProvider` |
-| `connection_host` | connection |  | Ansible inventory variable `ansible_host` |
-| `connection_port` | connection |  | Ansible inventory variable `ansible_ssh_port` |
-| `connection_timestamp` | connection | `system_last_checkin_date` | `date +%Y%m%d%H%M%S` _(run on the Ansible controller)_ |
-| `connection_uuid` | connection |  | Ansible inventory variable `ansible_host` |
-| `cpu_core_count` | cpu | `cpu_core_count` | post-processed by `cpu.ProcessCpuCoreCount` |
-| `cpu_core_per_socket` | cpu | `cpu_core_per_socket` | `cat /proc/cpuinfo 2>/dev/null \| grep '^cpu cores\s*.' \| sed -n -e 's/^.*cpu cores\s*.\s*//p'` |
-| `cpu_count` | cpu | `cpu_count` | `cat /proc/cpuinfo 2>/dev/null \| grep '^processor\s*.' \| wc -l` |
-| `cpu_hyperthreading` | cpu | `cpu_hyperthreading` | `cat /proc/cpuinfo 2>/dev/null \| grep '^cpu cores\s*.' \| sed -n -e 's/^.*cpu cores\s*.\s*//p'`<br>`cat /proc/cpuinfo 2>/dev/null \| grep '^siblings\s*.' \| sed -n -e 's/^.*siblings\s*.\s*//p'` |
-| `cpu_model_name` | cpu |  | `cat /proc/cpuinfo 2>/dev/null \| grep '^model name\s*.' \| sed -n -e 's/^.*model name\s*.\s*//p'` |
-| `cpu_model_ver` | cpu |  | `cat /proc/cpuinfo 2>/dev/null \| grep '^model\s*:' \| sed -n -e 's/^.*model\s*:\s*//p'` |
-| `cpu_siblings` | cpu |  | `cat /proc/cpuinfo 2>/dev/null \| grep '^siblings\s*.' \| sed -n -e 's/^.*siblings\s*.\s*//p'` |
-| `cpu_socket_count` | cpu | `cpu_socket_count` | post-processed by `cpu.ProcessCpuSocketCount` |
-| `cpu_vendor_id` | cpu |  | `cat /proc/cpuinfo 2>/dev/null \| grep '^vendor_id\s*' \| sed -n -e 's/^.*vendor_id\s*.\s*//p'` |
-| `date_anaconda_log` | date | `date_anaconda_log` | `ls --full-time /root/anaconda-ks.cfg 2>/dev/null \| grep -o '[0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}'` |
-| `date_filesystem_create` | date | `date_filesystem_create` | `fs_date=$(tune2fs -l $(mount \| egrep '/ type' \| grep -o '/dev.* on' \| sed -e 's/\on//g') 2>/dev/null \| grep 'Filesystem created' \| sed 's/Filesystem created:\s*//g'); if [[ $fs_date ]]; then date +'%F' -d "$fs_date"; else echo "" ; fi` |
-| `date_machine_id` | date | `date_machine_id` | `if [ -f /etc/machine-id ] ; then ls --full-time /etc/machine-id 2>/dev/null \| grep -o '[0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}' ; fi` |
-| `dmi_bios_vendor` | dmi |  | `command -v dmidecode`<br>`dmidecode -s bios-vendor 2>/dev/null` |
-| `dmi_bios_version` | dmi |  | `command -v dmidecode`<br>`dmidecode -s bios-version 2>/dev/null` |
-| `dmi_chassis_asset_tag` | cloud_provider |  | post-processed by `cloud_provider.ProcessDmiChassisAssetTag` |
-| `dmi_system_manufacturer` | dmi |  | `command -v dmidecode`<br>`dmidecode 2>/dev/null \| grep -A4 'System Information' \| grep 'Manufacturer' \| sed -n -e 's/^.*Manufacturer:\s//p'` |
-| `dmi_system_product_name` | cloud_provider |  | post-processed by `cloud_provider.ProcessDmiSystemProductName` |
-| `dmi_system_uuid` | dmi | `bios_uuid` | post-processed by `dmi.ProcessDmiSystemUuid` |
-| `eap5_home_candidates` | jboss_eap5 |  | `locate JBossEULA.txt \| sed -n -e "s/\(.*\)\/jboss-as\/\(.*\)/\1/gp" \| uniq`<br>`ps -A -o comm -o args e --columns 10000 \| egrep '^java.*(eap\|jboss).*' \| tr -s ' =:' '\n' \| sed -n -e "s/\(.*\)\/jboss-as\/\(.*\)/\1/gp" \| uniq` |
-| `eap5_home_ls_jboss_as` | jboss_eap5 |  | `ls -1 '{{ item }}/jboss-as' 2>/dev/null` |
-| `eap5_home_readme_html` | jboss_eap5 |  | `cat '{{ item }}/readme.html' 2>/dev/null` |
-| `eap5_home_run_jar_manifest` | jboss_eap5 |  | `unzip -p '{{ item }}/jboss-as/bin/run.jar' META-INF/MANIFEST.MF` |
-| `eap5_home_run_jar_version` | jboss_eap5 |  | `java -jar '{{ item }}/jboss-as/bin/run.jar' --version` |
-| `eap5_home_version_txt` | jboss_eap5 |  | `cat '{{ item }}/version.txt' 2>/dev/null` |
-| `eap_home_bin` | jboss_eap |  | `ls -1 "{{ item }}"/bin 2>/dev/null` |
-| `eap_home_candidates` | jboss_eap |  | `find {{search_directories}} -xdev -type f -name jboss-modules.jar 2> /dev/null \| xargs -n 1 --no-run-if-empty dirname \| sort -u`<br>`for proc_pid in $(find /proc -maxdepth 1 -xdev -name "[0-9]*" 2>/dev/null); do ls -l ${proc_pid}/fd 2>/dev/null \| grep "java"; done \| grep -e "/modules/system/layers/base\\|/opt/rh/eap[0-9]\+/root/usr/share/wildfly" \| sed -n "s/.*\-> //p" \| sed -n 's/\/modules\/system\/layers\/base.*//p;s/\(.*wildfly\).*/\1/p' \| sort -u`<br>`locate jboss-modules.jar \| xargs -n 1 --no-run-if-empty dirname` |
-| `eap_home_jboss_modules_manifest` | jboss_eap |  | `unzip -p "{{ item }}"/jboss-modules.jar META-INF/MANIFEST.MF 2>/dev/null` |
-| `eap_home_jboss_modules_version` | jboss_eap |  | `java -jar "{{ item }}"/jboss-modules.jar -version 2>/dev/null` |
-| `eap_home_layers` | jboss_eap |  | `ls -1 "{{ item }}"/modules/system/layers 2>/dev/null` |
-| `eap_home_layers_conf` | jboss_eap |  | `cat '{{ item }}/modules/layers.conf' 2>/dev/null` |
-| `eap_home_ls` | jboss_eap |  | `ls -1 "{{ item }}" 2>/dev/null` |
-| `eap_home_readme_txt` | jboss_eap |  | `cat '{{ item }}/README.txt' 2>/dev/null` |
-| `eap_home_version_txt` | jboss_eap |  | `cat '{{ item }}/version.txt' 2>/dev/null` |
-| `etc_machine_id` | etc_release | `etc_machine_id` | `if [ -f /etc/machine-id ]; then cat /etc/machine-id; fi \| tr -d '\r' \| tr -d '\n'` |
-| `etc_release_name` | etc_release | `os_name` | `cat {{ internal_release_file }}`<br>`lsb_release -si -sr`<br>`uname -s -r` |
-| `etc_release_release` | etc_release | `os_release` | `cat {{ internal_release_file }}`<br>`lsb_release -si -sr`<br>`uname -s -r` |
-| `etc_release_version` | etc_release | `os_version` | `cat {{ internal_release_file }}`<br>`lsb_release -si -sr`<br>`uname -s -r` |
-| `fuse_activemq_version` | jboss_fuse_on_karaf |  | `locate activemq \| grep fuse \| sed -n 's/^.*\(redhat-[0-9]\{6\}\).*/\1/p'`<br>`ls -1 '{{ item }}/system/org/apache/activemq/activemq-camel' 2>/dev/null \| grep fuse \| sed -n 's/^.*\(redhat-[0-9]\{6\}\).*/\1/p'` |
-| `fuse_camel_version` | jboss_fuse_on_karaf |  | `locate camel-core \| grep fuse \| sed -n 's/.*\(redhat-[0-9]\{6\}\).*/\1/p'`<br>`ls -1 '{{ item }}/system/org/apache/camel/camel-core' 2>/dev/null \| grep fuse \| sed -n 's/^.*\(redhat-[0-9]\{6\}\).*/\1/p'` |
-| `fuse_cxf_version` | jboss_fuse_on_karaf |  | `locate cxf-rt \| grep fuse \| sed -n 's/^.*\(redhat-[0-9]\{6\}\).*/\1/p'`<br>`ls -1 '{{ item }}/system/org/apache/cxf/cxf-rt-bindings-coloc' 2>/dev/null \| grep fuse \|sed -n 's/^.*\(redhat-[0-9]\{6\}\).*/\1/p'` |
-| `host_done` | host_done |  | _(constant)_ |
-| `hostnamectl` | hostnamectl | `infrastructure_type` | `hostnamectl status` |
-| `ifconfig_ip_addresses` | ifconfig | `ip_addresses` | `ifconfig -a` |
-| `ifconfig_mac_addresses` | ifconfig | `mac_addresses` | `ifconfig -a \| grep -o -E '([[:xdigit:]]{1,2}:){5}[[:xdigit:]]{1,2}'` |
-| `insights_client_id` | insights | `insights_client_id` | `if [ -f /etc/insights-client/machine-id ] ; then cat /etc/insights-client/machine-id; fi \|\| if [ -f /etc/redhat-access-insights ] ; then cat /etc/redhat-access-insights/machine-id; fi \| tr -d '\r' \| tr -d '\n'` |
-| `installed_products` | installed_products | `installed_products` | `find /etc/pki/product*/ -name '*pem' -exec rct cat-cert --no-content '{}' \; \| grep -B2 -A4 -E '^\s+ID:'` |
-| `ip_address_show_ipv4` | ip |  | `ip address show \| cat -` |
-| `ip_address_show_ipv6` | ip |  | `ip address show \| cat -` |
-| `ip_address_show_mac` | ip | `mac_addresses` | `ip address show \| cat -` |
-| `jboss_activemq_ver` | jboss_fuse |  | `FOUND=""; for jar in `find {{search_directories}} -type f -xdev -name \*activemq-\*redhat\*.jar 2>/dev/null \| grep fuse \| sed -n 's/.*\(redhat-[0-9]\{6\}\).*/\1/p' \| sort -u`; do if [ ! -z "${jar}" ]; then if [ ! -z "$FOUND" ]; then FOUND="$FOUND; $jar"; else FOUND=${jar}; fi; fi; done; echo ${FOUND}` |
-| `jboss_camel_ver` | jboss_fuse |  | `FOUND=""; for jar in `find {{search_directories}} -type f -xdev -name \*camel-core\*redhat\*.jar 2>/dev/null \| grep fuse \| sed -n 's/.*\(redhat-[0-9]\{6\}\).*/\1/p' \| sort -u`; do if [ ! -z "${jar}" ]; then if [ ! -z "$FOUND" ]; then FOUND="$FOUND; $jar"; else FOUND=${jar}; fi; fi; done; echo ${FOUND}` |
-| `jboss_cxf_ver` | jboss_fuse |  | `FOUND=""; for jar in `find {{search_directories}} -type f -xdev -name \*cxf-rt\*redhat\*.jar 2>/dev/null \| grep fuse \| sed -n 's/.*\(redhat-[0-9]\{6\}\).*/\1/p' \| sort -u`; do if [ ! -z "${jar}" ]; then if [ ! -z "$FOUND" ]; then FOUND="$FOUND; $jar"; else FOUND=${jar}; fi; fi; done; echo ${FOUND}` |
-| `jboss_eap_chkconfig` | jboss_eap |  | `chkconfig --list` |
-| `jboss_eap_common_files` | jboss_eap |  | `test -e "{{ item }}"` |
-| `jboss_eap_find_jboss_modules_jar` | jboss_eap |  | `find {{search_directories}} -xdev -type f -name jboss-modules.jar 2> /dev/null \| xargs -n 1 --no-run-if-empty dirname \| sort -u` |
-| `jboss_eap_id_jboss` | jboss_eap |  | `id -u jboss` |
-| `jboss_eap_jar_ver` | jboss_eap |  | `FOUND=""; for jar in `find {{search_directories}} -xdev -name 'jboss-modules.jar' 2>/dev/null \| grep -v '\.installation/patches'`; do VERSION=$(java -jar ${jar} -version 2> /dev/null \| grep version \| sed 's/.*version\s//g'); inode=$(stat -c '%i' "${jar}"); fs=$(df -T "${jar}" \| grep "/dev" \| sed 's/ .*//'); ctime=$(stat ${jar} \| grep 'Change' \| grep -oP '[1-2][0-9]{3}-[0-1][0-9]-[0-3][0-9]'); if [ ! -z "${VERSION}" ]; then if [ ! -z "$FOUND" ]; then FOUND="$FOUND; $VERSION**$ctime"; else FOUND=${VERSION}'**'${ctime}; fi; fi; done; echo ${FOUND}` |
-| `jboss_eap_locate_jboss_modules_jar` | jboss_eap |  | `locate jboss-modules.jar \| xargs -n 1 --no-run-if-empty dirname` |
-| `jboss_eap_packages` | jboss_eap |  | `rpm -qa --qf "%{NAME}\|%{VERSION}\|%{RELEASE}\|%{INSTALLTIME}\|%{VENDOR}\|%{BUILDTIME}\|%{BUILDHOST}\|%{SOURCERPM}\|%{LICENSE}\|%{PACKAGER}\|%{INSTALLTIME:date}\|%{BUILDTIME:date}\n" \| grep -E '(eap[0-9]+)\|(jbossas)' \| sort` |
-| `jboss_eap_run_jar_ver` | jboss_eap |  | `FOUND=""; for jar in `find {{search_directories}} -xdev -name 'run.jar' 2>/dev/null`; do VERSION=$(java -jar ${jar} --version 2> /dev/null \| grep build \| sed 's/.*[CS]V[NS]Tag.//g' \| sed 's/\sdate.*//g'); inode=$(stat -c '%i' "${jar}"); fs=$(df -T "${jar}" \| tail -1 \| sed 's/ .*//'); ctime=$(stat ${jar} \| grep 'Change' \| grep -oP '[1-2][0-9]{3}-[0-1][0-9]-[0-3][0-9]'); if [ ! -z "${VERSION}" ]; then if [ ! -z "$FOUND" ]; then FOUND="$FOUND; $VERSION**${ctime}"; else FOUND=${VERSION}'**'${ctime}; fi; fi; done; echo ${FOUND};` |
-| `jboss_eap_running_paths` | jboss_eap |  | `for proc_pid in $(find /proc -maxdepth 1 -xdev -name "[0-9]*" 2>/dev/null); do ls -l ${proc_pid}/fd 2>/dev/null \| grep "java"; done \| grep -e "/modules/system/layers/base\\|/opt/rh/eap[0-9]\+/root/usr/share/wildfly" \| sed -n "s/.*\-> //p" \| sed -n 's/\/modules\/system\/layers\/base.*//p;s/\(.*wildfly\).*/\1/p' \| sort -u` |
-| `jboss_eap_systemctl_unit_files` | jboss_eap |  | `systemctl list-unit-files --no-pager` |
-| `jboss_fuse_activemq_ver` | jboss_fuse_on_karaf |  | `locate activemq \| grep fuse \| sed -n 's/^.*\(redhat-[0-9]\{6\}\).*/\1/p'` |
-| `jboss_fuse_camel_ver` | jboss_fuse_on_karaf |  | `locate camel-core \| grep fuse \| sed -n 's/.*\(redhat-[0-9]\{6\}\).*/\1/p'` |
-| `jboss_fuse_chkconfig` | jboss_fuse_on_karaf |  | `chkconfig --list` |
-| `jboss_fuse_cxf_ver` | jboss_fuse_on_karaf |  | `locate cxf-rt \| grep fuse \| sed -n 's/^.*\(redhat-[0-9]\{6\}\).*/\1/p'` |
-| `jboss_fuse_on_eap_activemq_ver` | jboss_eap |  | `ls -1 '{{ item }}/modules/system/layers/fuse/org/apache/activemq/main' 2>/dev/null \| sed -n 's/^.*\(redhat-[0-9]\{6\}\).*/\1/p' \| sed 's/\n//'` |
-| `jboss_fuse_on_eap_camel_ver` | jboss_eap |  | `ls -1 '{{ item }}/modules/system/layers/fuse/org/apache/camel/core/main' 2>/dev/null \| sed -n 's/^.*\(redhat-[0-9]\{6\}\).*/\1/p'` |
-| `jboss_fuse_on_eap_cxf_ver` | jboss_eap |  | `ls -1 '{{ item }}/modules/system/layers/base/org/apache/cxf/impl/main' 2>/dev/null \| sed -n 's/^.*\(redhat-[0-9]\{6\}\).*/\1/p'` |
-| `jboss_fuse_on_karaf_activemq_ver` | jboss_fuse_on_karaf |  | `ls -1 '{{ item }}/system/org/apache/activemq/activemq-camel' 2>/dev/null \| grep fuse \| sed -n 's/^.*\(redhat-[0-9]\{6\}\).*/\1/p'` |
-| `jboss_fuse_on_karaf_camel_ver` | jboss_fuse_on_karaf |  | `ls -1 '{{ item }}/system/org/apache/camel/camel-core' 2>/dev/null \| grep fuse \| sed -n 's/^.*\(redhat-[0-9]\{6\}\).*/\1/p'` |
-| `jboss_fuse_on_karaf_cxf_ver` | jboss_fuse_on_karaf |  | `ls -1 '{{ item }}/system/org/apache/cxf/cxf-rt-bindings-coloc' 2>/dev/null \| grep fuse \|sed -n 's/^.*\(redhat-[0-9]\{6\}\).*/\1/p'` |
-| `jboss_fuse_systemctl_unit_files` | jboss_fuse_on_karaf |  | `systemctl list-unit-files --no-pager` |
-| `jboss_processes` | jboss_eap |  | `ps -A -o comm -o args e --columns 10000 \| grep java \| grep jboss \| grep -v "/usr/bin/grep"` |
-| `jws_has_cert` | jboss_ws |  | `ls /etc/pki/product/185.pem /etc/pki/product-default/185.pem 2>/dev/null \| sort -u` |
-| `jws_has_eula_txt_file` | jboss_ws |  | `if [ -f "{{ jws_home }}"/JBossEULA.txt ]; then FOUND="true"; else FOUND="false"; fi; echo ${FOUND}` |
-| `jws_home` | jboss_ws |  | `ls -d1 "{{ item }}" 2>/dev/null` |
-| `jws_home_candidates` | jboss_ws |  | `find {{search_directories}} -type d 2>/dev/null \| egrep '(ews\|jws).*[0-9]+\.[0-9]+$'`<br>`locate tomcat?/bin/startup.sh \| awk -F 'tomcat' '{print $1}' \| head -1`<br>`ps -ef \| grep tomcat \| grep java \|awk -F"catalina.base=" '{split($2,a," ");print FS a[1]}' \| awk 'BEGIN {FS="/";OFS="/";}{ $1=""; $NF="";print}'` |
-| `jws_installed_with_rpm` | jboss_ws |  | `yum -C grouplist {{item}} 2>/dev/null \| grep -A1 'Installed Groups:' \| grep 'Red Hat JBoss Web Server [0-9]\+'` |
-| `jws_version` | jboss_ws |  | `(echo -n $(."{{ jws_home }}"/httpd/sbin/httpd -v \| grep Apache); echo $(."{{ jws_home }}"/tomcat*/bin/version.sh \| grep "Server version")) \| sed -e 's/Server version\: //g'`<br>`awk -F 'id=' '/JWS/ {print substr($2,16,9)}' "{{ jws_home }}"/tomcat?/webapps/docs/changelog.html 2>/dev/null \| grep JWS \| head -n1`<br>`cat "{{ jws_home }}"/version.txt 2>/dev/null\| grep "Red Hat JBoss Web Server"`<br>`systemctl status 'jws*-tomcat.service' 2>/dev/null \| grep "Apache Tomcat Web" \| grep -o 'jws[0-9]\+'` |
-| `karaf_find_karaf_jar` | jboss_fuse_on_karaf |  | `find {{search_directories}} -xdev -type f -name karaf.jar 2> /dev/null \| sed -n -e 's/\(.*\)lib\/karaf\.jar$/\1/p' \| xargs -n 1 --no-run-if-empty readlink --canonicalize \| sort -u` |
-| `karaf_home_bin_fuse` | jboss_fuse_on_karaf |  | `ls -1 "{{ item }}"/bin/fuse 2>/dev/null` |
-| `karaf_home_system_org_jboss` | jboss_fuse_on_karaf |  | `ls -1 "{{ item }}"/system/org/jboss 2>/dev/null` |
-| `karaf_homes` | jboss_fuse_on_karaf |  | `find {{search_directories}} -xdev -type f -name karaf.jar 2> /dev/null \| sed -n -e 's/\(.*\)lib\/karaf\.jar$/\1/p' \| xargs -n 1 --no-run-if-empty readlink --canonicalize \| sort -u`<br>`locate karaf.jar \| sed -n -e 's/\(.*\)lib\/karaf\.jar$/\1/p' \| xargs -n 1 --no-run-if-empty readlink --canonicalize`<br>`ps -A -o args \| egrep --invert-match '(^sed)\|(\\| sed)' \| sed -n -e 's/.*-Dkaraf.base=\([^[:space:]]*\).*/\1/pg;s/.*-Dkaraf.home=\([^[:space:]]*\).*/\1/pg' \| xargs -n 1 --no-run-if-empty readlink --canonicalize` |
-| `karaf_locate_karaf_jar` | jboss_fuse_on_karaf |  | `locate karaf.jar \| sed -n -e 's/\(.*\)lib\/karaf\.jar$/\1/p' \| xargs -n 1 --no-run-if-empty readlink --canonicalize` |
-| `karaf_running_processes` | jboss_fuse_on_karaf |  | `ps -A -o args \| egrep --invert-match '(^sed)\|(\\| sed)' \| sed -n -e 's/.*-Dkaraf.base=\([^[:space:]]*\).*/\1/pg;s/.*-Dkaraf.home=\([^[:space:]]*\).*/\1/pg' \| xargs -n 1 --no-run-if-empty readlink --canonicalize` |
-| `redhat_packages_certs` | redhat_packages | `redhat_certs` | `ls /etc/pki/product/ /etc/pki/product-default/ 2> /dev/null \|grep '.pem' \| sort -u \| tr '\n' ';'` |
-| `redhat_packages_gpg_is_redhat` | redhat_packages | `is_redhat` | `SIG="%{DSAHEADER:pgpsig}\|%{RSAHEADER:pgpsig}\|%{SIGGPG:pgpsig}\|%{SIGPGP:pgpsig}"; rpm --querytags 2>/dev/null \| grep -qi openpgp && SIG="$SIG\|%{OPENPGP:pgpsig}"; if [ $(rpm -qa --qf "$SIG\n" \| grep 'Key ID 199e2f91fd431d51\\|Key ID 5326810137017186\\|Key ID 219180cddb42a60e\\|Key ID 7514f77d8366b0d9\\|Key ID 45689c882fa658e0\\|Key ID e1a4bd708a828aad\\|Key ID f76f66c3d4082792\\|Key ID 1ac4971355a34a82\\|Key ID 08dd962c1c711042\\|Key ID 5054e4a45a6340b3\\|Key ID e60d446e63405576\\|Key ID d246d6276afedf8f' \| wc -l) -gt 0 ]; then echo "Y"; else echo "N"; fi` |
-| `redhat_packages_gpg_last_built` | redhat_packages |  | `SIG="%{DSAHEADER:pgpsig}\|%{RSAHEADER:pgpsig}\|%{SIGGPG:pgpsig}\|%{SIGPGP:pgpsig}"; rpm --querytags 2>/dev/null \| grep -qi openpgp && SIG="$SIG\|%{OPENPGP:pgpsig}"; rpm -qa --qf "%{BUILDTIME} $SIG \|%{NAME}-%{VERSION} Built:%{BUILDTIME:date}\n" \| grep 'Key ID 199e2f91fd431d51\\|Key ID 5326810137017186\\|Key ID 219180cddb42a60e\\|Key ID 7514f77d8366b0d9\\|Key ID 45689c882fa658e0\\|Key ID e1a4bd708a828aad\\|Key ID f76f66c3d4082792\\|Key ID 1ac4971355a34a82\\|Key ID 08dd962c1c711042\\|Key ID 5054e4a45a6340b3\\|Key ID e60d446e63405576\\|Key ID d246d6276afedf8f' \| sort -nr \| head -n 1 \| cut -d"\|" -f2` |
-| `redhat_packages_gpg_last_installed` | redhat_packages |  | `SIG="%{DSAHEADER:pgpsig}\|%{RSAHEADER:pgpsig}\|%{SIGGPG:pgpsig}\|%{SIGPGP:pgpsig}"; rpm --querytags 2>/dev/null \| grep -qi openpgp && SIG="$SIG\|%{OPENPGP:pgpsig}"; rpm -qa --qf "%{INSTALLTIME} $SIG \|%{NAME}-%{VERSION} Installed:%{INSTALLTIME:date}\n" \| grep 'Key ID 199e2f91fd431d51\\|Key ID 5326810137017186\\|Key ID 219180cddb42a60e\\|Key ID 7514f77d8366b0d9\\|Key ID 45689c882fa658e0\\|Key ID e1a4bd708a828aad\\|Key ID f76f66c3d4082792\\|Key ID 1ac4971355a34a82\\|Key ID 08dd962c1c711042\\|Key ID 5054e4a45a6340b3\\|Key ID e60d446e63405576\\|Key ID d246d6276afedf8f' \| sort -nr \| head -n 1 \| cut -d"\|" -f2` |
-| `redhat_packages_gpg_num_installed_packages` | redhat_packages |  | `rpm -qa \| wc -l` |
-| `redhat_packages_gpg_num_rh_packages` | redhat_packages | `redhat_package_count` | `SIG="%{DSAHEADER:pgpsig}\|%{RSAHEADER:pgpsig}\|%{SIGGPG:pgpsig}\|%{SIGPGP:pgpsig}"; rpm --querytags 2>/dev/null \| grep -qi openpgp && SIG="$SIG\|%{OPENPGP:pgpsig}"; rpm -qa --qf "$SIG\n" 2> /dev/null \| grep 'Key ID 199e2f91fd431d51\\|Key ID 5326810137017186\\|Key ID 219180cddb42a60e\\|Key ID 7514f77d8366b0d9\\|Key ID 45689c882fa658e0\\|Key ID e1a4bd708a828aad\\|Key ID f76f66c3d4082792\\|Key ID 1ac4971355a34a82\\|Key ID 08dd962c1c711042\\|Key ID 5054e4a45a6340b3\\|Key ID e60d446e63405576\\|Key ID d246d6276afedf8f' \| wc -l` |
-| `redhat_release_name` | redhat_release |  | `rpm -q --queryformat "%{NAME}\n%{VERSION}\n%{RELEASE}\n" --whatprovides redhat-release` |
-| `redhat_release_release` | redhat_release |  | `rpm -q --queryformat "%{NAME}\n%{VERSION}\n%{RELEASE}\n" --whatprovides redhat-release` |
-| `redhat_release_version` | redhat_release |  | `rpm -q --queryformat "%{NAME}\n%{VERSION}\n%{RELEASE}\n" --whatprovides redhat-release` |
-| `rhel_version` | installed_products | `rhel_version` | post-processed by `installed_products.ProcessRhelVersion` |
-| `subman` | subman |  | `ls /etc/rhsm/facts 2>/dev/null \| grep .facts \| wc -l` |
-| `subman_consumed` | subman |  | `subscription-manager list --consumed 2>/dev/null \| grep -e '^SKU' -e '^Subscription Name' \| sed -n -e 's/SKU\s*.\s*//p' -e 's/Subscription Name\s*.\s*//p' \| awk '{ ORS = (NR%2 ? " - " {{":"}} RS) } 1'` |
-| `subman_cpu_core_per_socket` | subman |  | `subscription-manager facts --list \| grep '^cpu.core(s)_per_socket.' \| sed -n -e 's/^.*cpu.core(s)_per_socket.\s*//p'` |
-| `subman_cpu_cpu` | subman |  | `subscription-manager facts --list \| grep '^cpu.cpu(s).' \| sed -n -e 's/^.*cpu.cpu(s).\s*//p'` |
-| `subman_cpu_cpu_socket` | subman |  | `subscription-manager facts --list \| grep '^cpu.cpu_socket(s).' \| sed -n -e 's/^.*cpu.cpu_socket(s).\s*//p'` |
-| `subman_overall_status` | subman |  | `subscription-manager status \| grep -e 'Overall Status:'\| cut -d ":" -f2` |
-| `subman_virt_host_type` | subman |  | `subscription-manager facts --list \| grep '^virt.host_type.' \| sed -n -e 's/^.*virt.host_type.\s*//p'` |
-| `subman_virt_is_guest` | subman | `infrastructure_type` | `subscription-manager facts --list \| grep '^virt.is_guest.' \| sed -n -e 's/^.*virt.is_guest.\s*//p'` |
-| `subman_virt_uuid` | subman |  | `subscription-manager facts --list 2>/dev/null \| grep '^virt.uuid.' \| sed -n -e 's/^.*virt.uuid.\s*//p'` |
-| `subscription_manager_id` | subman | `subscription_manager_id` | `subscription-manager identity 2>/dev/null \| grep 'system identity:' \| sed 's/system identity:\s*//'` |
-| `system_memory_bytes` | memory | `system_memory_bytes` | `set -o pipefail cat /proc/meminfo \| grep MemTotal \| awk '{print $2}'` |
-| `system_purpose_json` | system_purpose | `system_purpose`, `system_addons` (via `system_purpose_json__addons`), `system_role` (via `system_purpose_json__role`), `system_service_level_agreement` (via `system_purpose_json__service_level_agreement`), `system_usage_type` (via `system_purpose_json__usage`) | `if [ -f /etc/rhsm/syspurpose/syspurpose.json ] ; then cat /etc/rhsm/syspurpose/syspurpose.json 2>/dev/null; fi` |
-| `system_user_count` | user_data | `system_user_count` | post-processed by `user_data.ProcessSystemUserCount` |
-| `uname_all` | uname |  | `uname -a` |
-| `uname_hostname` | uname | `name` | `uname -n` |
-| `uname_machine` | uname | `architecture` | `uname -m` |
-| `user_has_sudo` | check_dependencies |  | `echo "user has sudo" 2>/dev/null` |
-| `virt_num_guests` | virt |  | `command -v virsh`<br>`virsh -c qemu:///system --readonly list --all \| wc -l` |
-| `virt_num_running_guests` | virt |  | `command -v virsh`<br>`virsh -c qemu:///system --readonly list --uuid \| wc -l` |
-| `virt_type` | virt | `virtualized_type` | post-processed by `virt.ProcessVirtType` |
-| `virt_virt` | virt |  | post-processed by `virt.ProcessVirtVirt` |
-| `virt_what` | virt_what | `infrastructure_type` | `virt-what` |
-| `yum_enabled_repolist` | redhat_packages |  | `yum -C repolist enabled 2> /dev/null` |
+| Raw fact | Description | Role | Fingerprint fact | Collected by: |
+| --- | --- | --- | --- | :--- |
+| `azure_offer` | The Azure marketplace offer the system was launched from | subman |  | `subscription-manager facts --list 2>/dev/null \| grep '^azure_offer:' \| sed -n -e 's/^azure_offer:\s...` |
+| `cloud_provider` | The public cloud provider the system appears to run on, inferred from BIOS and DMI values | cloud_provider | `cloud_provider` | post-processed by `cloud_provider.ProcessCloudProvider` |
+| `connection_host` | The host address Discovery connected to for this scan | connection |  | Ansible inventory variable `ansible_host` |
+| `connection_port` | The SSH port Discovery connected on | connection |  | Ansible inventory variable `ansible_ssh_port` |
+| `connection_timestamp` | When the host was scanned, taken from the Discovery server clock rather than the host clock | connection | `system_last_checkin_date` | `date +%Y%m%d%H%M%S` _(run on the Ansible controller)_ |
+| `connection_uuid` | A UUID derived from the connection host address | connection |  | Ansible inventory variable `ansible_host` |
+| `cpu_core_count` | The count of CPU cores | cpu | `cpu_core_count` | post-processed by `cpu.ProcessCpuCoreCount` |
+| `cpu_core_per_socket` | The number of CPU cores per socket | cpu | `cpu_core_per_socket` | `cat /proc/cpuinfo 2>/dev/null \| grep '^cpu cores\s*.' \| sed -n -e 's/^.*cpu cores\s*.\s*//p'` |
+| `cpu_count` | The number of logical processors | cpu | `cpu_count` | `cat /proc/cpuinfo 2>/dev/null \| grep '^processor\s*.' \| wc -l` |
+| `cpu_hyperthreading` | Whether hyperthreading appears enabled, inferred by comparing cores to siblings | cpu | `cpu_hyperthreading` | `cat /proc/cpuinfo 2>/dev/null \| grep '^cpu cores\s*.' \| sed -n -e 's/^.*cpu cores\s*.\s*//p'`<br>`c...` |
+| `cpu_model_name` | The CPU model name | cpu |  | `cat /proc/cpuinfo 2>/dev/null \| grep '^model name\s*.' \| sed -n -e 's/^.*model name\s*.\s*//p'` |
+| `cpu_model_ver` | The CPU model version | cpu |  | `cat /proc/cpuinfo 2>/dev/null \| grep '^model\s*:' \| sed -n -e 's/^.*model\s*:\s*//p'` |
+| `cpu_siblings` | The number of hardware threads reported per processor | cpu |  | `cat /proc/cpuinfo 2>/dev/null \| grep '^siblings\s*.' \| sed -n -e 's/^.*siblings\s*.\s*//p'` |
+| `cpu_socket_count` | The number of physical CPU sockets | cpu | `cpu_socket_count` | post-processed by `cpu.ProcessCpuSocketCount` |
+| `cpu_vendor_id` | The CPU vendor identifier | cpu |  | `cat /proc/cpuinfo 2>/dev/null \| grep '^vendor_id\s*' \| sed -n -e 's/^.*vendor_id\s*.\s*//p'` |
+| `date_anaconda_log` | The creation date of the Anaconda kickstart file, used to estimate when the system was installed | date | `date_anaconda_log` | `ls --full-time /root/anaconda-ks.cfg 2>/dev/null \| grep -o '[0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}'` |
+| `date_filesystem_create` | The creation date of the root filesystem | date | `date_filesystem_create` | `fs_date=$(tune2fs -l $(mount \| egrep '/ type' \| grep -o '/dev.* on' \| sed -e 's/\on//g') 2>/dev/nul...` |
+| `date_machine_id` | The creation date of /etc/machine-id | date | `date_machine_id` | `if [ -f /etc/machine-id ] ; then ls --full-time /etc/machine-id 2>/dev/null \| grep -o '[0-9]\{4\}-[...` |
+| `dmi_bios_vendor` | The BIOS vendor reported by DMI | dmi |  | `command -v dmidecode`<br>`dmidecode -s bios-vendor 2>/dev/null` |
+| `dmi_bios_version` | The BIOS version reported by DMI | dmi |  | `command -v dmidecode`<br>`dmidecode -s bios-version 2>/dev/null` |
+| `dmi_chassis_asset_tag` | The chassis asset tag from DMI, used to identify some cloud providers | cloud_provider |  | post-processed by `cloud_provider.ProcessDmiChassisAssetTag` |
+| `dmi_system_manufacturer` | The system manufacturer reported by DMI | dmi |  | `command -v dmidecode`<br>`dmidecode 2>/dev/null \| grep -A4 'System Information' \| grep 'Manufacture...` |
+| `dmi_system_product_name` | The system product name from DMI, used to identify some cloud providers | cloud_provider |  | post-processed by `cloud_provider.ProcessDmiSystemProductName` |
+| `dmi_system_uuid` | The system UUID reported by DMI | dmi | `bios_uuid` | post-processed by `dmi.ProcessDmiSystemUuid` |
+| `eap5_home_candidates` | Candidate JBoss EAP 5 installation directories | jboss_eap5 |  | `locate JBossEULA.txt \| sed -n -e "s/\(.*\)\/jboss-as\/\(.*\)/\1/gp" \| uniq`<br>`ps -A -o comm -o ar...` |
+| `eap5_home_ls_jboss_as` | Contents of the jboss-as directory in each JBoss EAP 5 candidate home | jboss_eap5 |  | `ls -1 '{{ item }}/jboss-as' 2>/dev/null` |
+| `eap5_home_readme_html` | The readme.html file in each JBoss EAP 5 candidate home, used for version detection | jboss_eap5 |  | `cat '{{ item }}/readme.html' 2>/dev/null` |
+| `eap5_home_run_jar_manifest` | The manifest of run.jar in each JBoss EAP 5 candidate home | jboss_eap5 |  | `unzip -p '{{ item }}/jboss-as/bin/run.jar' META-INF/MANIFEST.MF` |
+| `eap5_home_run_jar_version` | The version reported by run.jar in each JBoss EAP 5 candidate home | jboss_eap5 |  | `java -jar '{{ item }}/jboss-as/bin/run.jar' --version` |
+| `eap5_home_version_txt` | The version.txt file in each JBoss EAP 5 candidate home | jboss_eap5 |  | `cat '{{ item }}/version.txt' 2>/dev/null` |
+| `eap_home_bin` | Contents of the bin directory in each JBoss EAP candidate home | jboss_eap |  | `ls -1 "{{ item }}"/bin 2>/dev/null` |
+| `eap_home_candidates` | Candidate JBoss EAP installation directories | jboss_eap |  | `find {{search_directories}} -xdev -type f -name jboss-modules.jar 2> /dev/null \| xargs -n 1 --no-ru...` |
+| `eap_home_jboss_modules_manifest` | The manifest of jboss-modules.jar in each JBoss EAP candidate home | jboss_eap |  | `unzip -p "{{ item }}"/jboss-modules.jar META-INF/MANIFEST.MF 2>/dev/null` |
+| `eap_home_jboss_modules_version` | The version reported by jboss-modules.jar in each JBoss EAP candidate home | jboss_eap |  | `java -jar "{{ item }}"/jboss-modules.jar -version 2>/dev/null` |
+| `eap_home_layers` | The module layers present in each JBoss EAP candidate home | jboss_eap |  | `ls -1 "{{ item }}"/modules/system/layers 2>/dev/null` |
+| `eap_home_layers_conf` | The modules/layers.conf file in each JBoss EAP candidate home | jboss_eap |  | `cat '{{ item }}/modules/layers.conf' 2>/dev/null` |
+| `eap_home_ls` | Directory listing of each JBoss EAP candidate home | jboss_eap |  | `ls -1 "{{ item }}" 2>/dev/null` |
+| `eap_home_readme_txt` | The README.txt file in each JBoss EAP candidate home | jboss_eap |  | `cat '{{ item }}/README.txt' 2>/dev/null` |
+| `eap_home_version_txt` | The version.txt file in each JBoss EAP candidate home | jboss_eap |  | `cat '{{ item }}/version.txt' 2>/dev/null` |
+| `etc_machine_id` | The contents of /etc/machine-id, which uniquely identifies the installation | etc_release | `etc_machine_id` | `if [ -f /etc/machine-id ]; then cat /etc/machine-id; fi \| tr -d '\r' \| tr -d '\n'` |
+| `etc_release_name` | The operating system name from the release file | etc_release | `os_name` | `cat {{ internal_release_file }}`<br>`lsb_release -si -sr`<br>`uname -s -r` |
+| `etc_release_release` | The full release string from the operating system release file | etc_release | `os_release` | `cat {{ internal_release_file }}`<br>`lsb_release -si -sr`<br>`uname -s -r` |
+| `etc_release_version` | The operating system version from the release file | etc_release | `os_version` | `cat {{ internal_release_file }}`<br>`lsb_release -si -sr`<br>`uname -s -r` |
+| `fuse_activemq_version` | Red Hat Fuse ActiveMQ version found on disk | jboss_fuse_on_karaf |  | `locate activemq \| grep fuse \| sed -n 's/^.*\(redhat-[0-9]\{6\}\).*/\1/p'`<br>`ls -1 '{{ item }}/sys...` |
+| `fuse_camel_version` | Red Hat Fuse Camel version found on disk | jboss_fuse_on_karaf |  | `locate camel-core \| grep fuse \| sed -n 's/.*\(redhat-[0-9]\{6\}\).*/\1/p'`<br>`ls -1 '{{ item }}/sy...` |
+| `fuse_cxf_version` | Red Hat Fuse CXF version found on disk | jboss_fuse_on_karaf |  | `locate cxf-rt \| grep fuse \| sed -n 's/^.*\(redhat-[0-9]\{6\}\).*/\1/p'`<br>`ls -1 '{{ item }}/syste...` |
+| `host_done` | Marker set once every scan role has finished for the host | host_done |  | _(constant)_ |
+| `hostnamectl` | The output of hostnamectl status, including chassis type and operating system | hostnamectl | `infrastructure_type` | `hostnamectl status` |
+| `ifconfig_ip_addresses` | IP addresses reported by ifconfig | ifconfig | `ip_addresses` | `ifconfig -a` |
+| `ifconfig_mac_addresses` | MAC addresses reported by ifconfig | ifconfig | `mac_addresses` | `ifconfig -a \| grep -o -E '([[:xdigit:]]{1,2}:){5}[[:xdigit:]]{1,2}'` |
+| `insights_client_id` | The Red Hat Insights client identifier registered on the system | insights | `insights_client_id` | `if [ -f /etc/insights-client/machine-id ] ; then cat /etc/insights-client/machine-id; fi \|\| if [ -f...` |
+| `installed_products` | Red Hat products installed, read from the product certificates under /etc/pki | installed_products | `installed_products` | `find /etc/pki/product*/ -name '*pem' -exec rct cat-cert --no-content '{}' \; \| grep -B2 -A4 -E '^\s...` |
+| `ip_address_show_ipv4` | IPv4 addresses reported by the ip command | ip |  | `ip address show \| cat -` |
+| `ip_address_show_ipv6` | IPv6 addresses reported by the ip command | ip |  | `ip address show \| cat -` |
+| `ip_address_show_mac` | MAC addresses reported by the ip command | ip | `mac_addresses` | `ip address show \| cat -` |
+| `jboss_activemq_ver` | ActiveMQ versions found in Red Hat JAR files on disk | jboss_fuse |  | `FOUND=""; for jar in `find {{search_directories}} -type f -xdev -name \*activemq-\*redhat\*.jar 2>/... |
+| `jboss_camel_ver` | Camel versions found in Red Hat JAR files on disk | jboss_fuse |  | `FOUND=""; for jar in `find {{search_directories}} -type f -xdev -name \*camel-core\*redhat\*.jar 2>... |
+| `jboss_cxf_ver` | CXF versions found in Red Hat JAR files on disk | jboss_fuse |  | `FOUND=""; for jar in `find {{search_directories}} -type f -xdev -name \*cxf-rt\*redhat\*.jar 2>/dev... |
+| `jboss_eap_chkconfig` | chkconfig output, searched for JBoss EAP services | jboss_eap |  | `chkconfig --list` |
+| `jboss_eap_common_files` | Which of the common JBoss EAP installation paths exist | jboss_eap |  | `test -e "{{ item }}"` |
+| `jboss_eap_find_jboss_modules_jar` | Directories containing jboss-modules.jar, located with find | jboss_eap |  | `find {{search_directories}} -xdev -type f -name jboss-modules.jar 2> /dev/null \| xargs -n 1 --no-ru...` |
+| `jboss_eap_id_jboss` | Whether a jboss user account exists on the system | jboss_eap |  | `id -u jboss` |
+| `jboss_eap_jar_ver` | JBoss EAP versions read from jboss-modules.jar files | jboss_eap |  | `FOUND=""; for jar in `find {{search_directories}} -xdev -name 'jboss-modules.jar' 2>/dev/null \| gre... |
+| `jboss_eap_locate_jboss_modules_jar` | Directories containing jboss-modules.jar, located with locate | jboss_eap |  | `locate jboss-modules.jar \| xargs -n 1 --no-run-if-empty dirname` |
+| `jboss_eap_packages` | Installed RPM packages that belong to JBoss EAP | jboss_eap |  | `rpm -qa --qf "%{NAME}\|%{VERSION}\|%{RELEASE}\|%{INSTALLTIME}\|%{VENDOR}\|%{BUILDTIME}\|%{BUILDHOST}\|%{SO...` |
+| `jboss_eap_run_jar_ver` | JBoss EAP versions read from run.jar files | jboss_eap |  | `FOUND=""; for jar in `find {{search_directories}} -xdev -name 'run.jar' 2>/dev/null`; do VERSION=$(...` |
+| `jboss_eap_running_paths` | Installation paths of currently running JBoss EAP processes | jboss_eap |  | `for proc_pid in $(find /proc -maxdepth 1 -xdev -name "[0-9]*" 2>/dev/null); do ls -l ${proc_pid}/fd...` |
+| `jboss_eap_systemctl_unit_files` | systemd unit files, searched for JBoss EAP services | jboss_eap |  | `systemctl list-unit-files --no-pager` |
+| `jboss_fuse_activemq_ver` | Red Hat Fuse ActiveMQ versions located on disk | jboss_fuse_on_karaf |  | `locate activemq \| grep fuse \| sed -n 's/^.*\(redhat-[0-9]\{6\}\).*/\1/p'` |
+| `jboss_fuse_camel_ver` | Red Hat Fuse Camel versions located on disk | jboss_fuse_on_karaf |  | `locate camel-core \| grep fuse \| sed -n 's/.*\(redhat-[0-9]\{6\}\).*/\1/p'` |
+| `jboss_fuse_chkconfig` | chkconfig output, searched for Red Hat Fuse services | jboss_fuse_on_karaf |  | `chkconfig --list` |
+| `jboss_fuse_cxf_ver` | Red Hat Fuse CXF versions located on disk | jboss_fuse_on_karaf |  | `locate cxf-rt \| grep fuse \| sed -n 's/^.*\(redhat-[0-9]\{6\}\).*/\1/p'` |
+| `jboss_fuse_on_eap_activemq_ver` | ActiveMQ version in a Red Hat Fuse on JBoss EAP installation | jboss_eap |  | `ls -1 '{{ item }}/modules/system/layers/fuse/org/apache/activemq/main' 2>/dev/null \| sed -n 's/^.*\...` |
+| `jboss_fuse_on_eap_camel_ver` | Camel version in a Red Hat Fuse on JBoss EAP installation | jboss_eap |  | `ls -1 '{{ item }}/modules/system/layers/fuse/org/apache/camel/core/main' 2>/dev/null \| sed -n 's/^....` |
+| `jboss_fuse_on_eap_cxf_ver` | CXF version in a Red Hat Fuse on JBoss EAP installation | jboss_eap |  | `ls -1 '{{ item }}/modules/system/layers/base/org/apache/cxf/impl/main' 2>/dev/null \| sed -n 's/^.*\...` |
+| `jboss_fuse_on_karaf_activemq_ver` | ActiveMQ version in a Red Hat Fuse on Apache Karaf installation | jboss_fuse_on_karaf |  | `ls -1 '{{ item }}/system/org/apache/activemq/activemq-camel' 2>/dev/null \| grep fuse \| sed -n 's/^....` |
+| `jboss_fuse_on_karaf_camel_ver` | Camel version in a Red Hat Fuse on Apache Karaf installation | jboss_fuse_on_karaf |  | `ls -1 '{{ item }}/system/org/apache/camel/camel-core' 2>/dev/null \| grep fuse \| sed -n 's/^.*\(redh...` |
+| `jboss_fuse_on_karaf_cxf_ver` | CXF version in a Red Hat Fuse on Apache Karaf installation | jboss_fuse_on_karaf |  | `ls -1 '{{ item }}/system/org/apache/cxf/cxf-rt-bindings-coloc' 2>/dev/null \| grep fuse \|sed -n 's/^...` |
+| `jboss_fuse_systemctl_unit_files` | systemd unit files, searched for Red Hat Fuse services | jboss_fuse_on_karaf |  | `systemctl list-unit-files --no-pager` |
+| `jboss_processes` | Running Java processes that appear to be JBoss | jboss_eap |  | `ps -A -o comm -o args e --columns 10000 \| grep java \| grep jboss \| grep -v "/usr/bin/grep"` |
+| `jws_has_cert` | Whether the JBoss Web Server product certificate is present | jboss_ws |  | `ls /etc/pki/product/185.pem /etc/pki/product-default/185.pem 2>/dev/null \| sort -u` |
+| `jws_has_eula_txt_file` | Whether the JBoss Web Server licence file is present in the installation directory | jboss_ws |  | `if [ -f "{{ jws_home }}"/JBossEULA.txt ]; then FOUND="true"; else FOUND="false"; fi; echo ${FOUND}` |
+| `jws_home` | The JBoss Web Server installation directory | jboss_ws |  | `ls -d1 "{{ item }}" 2>/dev/null` |
+| `jws_home_candidates` | Candidate JBoss Web Server installation directories | jboss_ws |  | `find {{search_directories}} -type d 2>/dev/null \| egrep '(ews\|jws).*[0-9]+\.[0-9]+$'`<br>`locate to...` |
+| `jws_installed_with_rpm` | Whether JBoss Web Server was installed from RPM packages | jboss_ws |  | `yum -C grouplist {{item}} 2>/dev/null \| grep -A1 'Installed Groups:' \| grep 'Red Hat JBoss Web Serv...` |
+| `jws_version` | The JBoss Web Server version, taken from its bundled Apache Tomcat | jboss_ws |  | `(echo -n $(."{{ jws_home }}"/httpd/sbin/httpd -v \| grep Apache); echo $(."{{ jws_home }}"/tomcat*/b...` |
+| `karaf_find_karaf_jar` | Directories containing karaf.jar, located with find | jboss_fuse_on_karaf |  | `find {{search_directories}} -xdev -type f -name karaf.jar 2> /dev/null \| sed -n -e 's/\(.*\)lib\/ka...` |
+| `karaf_home_bin_fuse` | Whether bin/fuse exists in each Karaf home, indicating Red Hat Fuse | jboss_fuse_on_karaf |  | `ls -1 "{{ item }}"/bin/fuse 2>/dev/null` |
+| `karaf_home_system_org_jboss` | Whether system/org/jboss exists in each Karaf home | jboss_fuse_on_karaf |  | `ls -1 "{{ item }}"/system/org/jboss 2>/dev/null` |
+| `karaf_homes` | Apache Karaf installation directories | jboss_fuse_on_karaf |  | `find {{search_directories}} -xdev -type f -name karaf.jar 2> /dev/null \| sed -n -e 's/\(.*\)lib\/ka...` |
+| `karaf_locate_karaf_jar` | Directories containing karaf.jar, located with locate | jboss_fuse_on_karaf |  | `locate karaf.jar \| sed -n -e 's/\(.*\)lib\/karaf\.jar$/\1/p' \| xargs -n 1 --no-run-if-empty readlin...` |
+| `karaf_running_processes` | Karaf installation paths of currently running processes | jboss_fuse_on_karaf |  | `ps -A -o args \| egrep --invert-match '(^sed)\|(\\| sed)' \| sed -n -e 's/.*-Dkaraf.base=\([^[:space:]]...` |
+| `redhat_packages_certs` | Red Hat product certificates present under /etc/pki | redhat_packages | `redhat_certs` | `ls /etc/pki/product/ /etc/pki/product-default/ 2> /dev/null \|grep '.pem' \| sort -u \| tr '\n' ';'` |
+| `redhat_packages_gpg_is_redhat` | Whether any installed package is signed by Red Hat | redhat_packages | `is_redhat` | `SIG="%{DSAHEADER:pgpsig}\|%{RSAHEADER:pgpsig}\|%{SIGGPG:pgpsig}\|%{SIGPGP:pgpsig}"; rpm --querytags 2>...` |
+| `redhat_packages_gpg_last_built` | Build time of the most recently built Red Hat signed package | redhat_packages |  | `SIG="%{DSAHEADER:pgpsig}\|%{RSAHEADER:pgpsig}\|%{SIGGPG:pgpsig}\|%{SIGPGP:pgpsig}"; rpm --querytags 2>...` |
+| `redhat_packages_gpg_last_installed` | Install time of the most recently installed Red Hat signed package | redhat_packages |  | `SIG="%{DSAHEADER:pgpsig}\|%{RSAHEADER:pgpsig}\|%{SIGGPG:pgpsig}\|%{SIGPGP:pgpsig}"; rpm --querytags 2>...` |
+| `redhat_packages_gpg_num_installed_packages` | The total number of installed RPM packages | redhat_packages |  | `rpm -qa \| wc -l` |
+| `redhat_packages_gpg_num_rh_packages` | The number of installed packages signed by Red Hat | redhat_packages | `redhat_package_count` | `SIG="%{DSAHEADER:pgpsig}\|%{RSAHEADER:pgpsig}\|%{SIGGPG:pgpsig}\|%{SIGPGP:pgpsig}"; rpm --querytags 2>...` |
+| `redhat_release_name` | The name of the package providing redhat-release | redhat_release |  | `rpm -q --queryformat "%{NAME}\n%{VERSION}\n%{RELEASE}\n" --whatprovides redhat-release` |
+| `redhat_release_release` | The release of the package providing redhat-release | redhat_release |  | `rpm -q --queryformat "%{NAME}\n%{VERSION}\n%{RELEASE}\n" --whatprovides redhat-release` |
+| `redhat_release_version` | The version of the package providing redhat-release | redhat_release |  | `rpm -q --queryformat "%{NAME}\n%{VERSION}\n%{RELEASE}\n" --whatprovides redhat-release` |
+| `rhel_version` | The RHEL version identified from the installed product certificate | installed_products | `rhel_version` | post-processed by `installed_products.ProcessRhelVersion` |
+| `subman` | The number of subscription-manager fact files present | subman |  | `ls /etc/rhsm/facts 2>/dev/null \| grep .facts \| wc -l` |
+| `subman_consumed` | Subscriptions the system has consumed, by SKU and name | subman |  | `subscription-manager list --consumed 2>/dev/null \| grep -e '^SKU' -e '^Subscription Name' \| sed -n...` |
+| `subman_cpu_core_per_socket` | Cores per socket as reported by subscription-manager | subman |  | `subscription-manager facts --list \| grep '^cpu.core(s)_per_socket.' \| sed -n -e 's/^.*cpu.core(s)_p...` |
+| `subman_cpu_cpu` | Logical processor count as reported by subscription-manager | subman |  | `subscription-manager facts --list \| grep '^cpu.cpu(s).' \| sed -n -e 's/^.*cpu.cpu(s).\s*//p'` |
+| `subman_cpu_cpu_socket` | Socket count as reported by subscription-manager | subman |  | `subscription-manager facts --list \| grep '^cpu.cpu_socket(s).' \| sed -n -e 's/^.*cpu.cpu_socket(s)....` |
+| `subman_overall_status` | The overall subscription compliance status | subman |  | `subscription-manager status \| grep -e 'Overall Status:'\| cut -d ":" -f2` |
+| `subman_virt_host_type` | The virtualization host type reported by subscription-manager | subman |  | `subscription-manager facts --list \| grep '^virt.host_type.' \| sed -n -e 's/^.*virt.host_type.\s*//p...` |
+| `subman_virt_is_guest` | Whether subscription-manager considers the system a virtual guest | subman | `infrastructure_type` | `subscription-manager facts --list \| grep '^virt.is_guest.' \| sed -n -e 's/^.*virt.is_guest.\s*//p'` |
+| `subman_virt_uuid` | The virtual machine UUID reported by subscription-manager | subman |  | `subscription-manager facts --list 2>/dev/null \| grep '^virt.uuid.' \| sed -n -e 's/^.*virt.uuid.\s*/...` |
+| `subscription_manager_id` | The system identity UUID registered with subscription-manager | subman | `subscription_manager_id` | `subscription-manager identity 2>/dev/null \| grep 'system identity:' \| sed 's/system identity:\s*//'...` |
+| `system_memory_bytes` | Total system memory in bytes | memory | `system_memory_bytes` | `set -o pipefail cat /proc/meminfo \| grep MemTotal \| awk '{print $2}'` |
+| `system_purpose_json` | The system purpose settings declared for the system | system_purpose | `system_purpose`, `system_addons` (via `system_purpose_json__addons`), `system_role` (via `system_purpose_json__role`), `system_service_level_agreement` (via `system_purpose_json__service_level_agreement`), `system_usage_type` (via `system_purpose_json__usage`) | `if [ -f /etc/rhsm/syspurpose/syspurpose.json ] ; then cat /etc/rhsm/syspurpose/syspurpose.json 2>/d...` |
+| `system_user_count` | The number of user accounts on the system | user_data | `system_user_count` | post-processed by `user_data.ProcessSystemUserCount` |
+| `uname_all` | The full output of uname -a | uname |  | `uname -a` |
+| `uname_hostname` | The system hostname | uname | `name` | `uname -n` |
+| `uname_machine` | The hardware architecture | uname | `architecture` | `uname -m` |
+| `user_has_sudo` | Whether the scan credential has sudo privileges on the host | check_dependencies |  | `echo "user has sudo" 2>/dev/null` |
+| `virt_num_guests` | The number of libvirt guests defined on the host | virt |  | `command -v virsh`<br>`virsh -c qemu:///system --readonly list --all \| wc -l` |
+| `virt_num_running_guests` | The number of libvirt guests currently running | virt |  | `command -v virsh`<br>`virsh -c qemu:///system --readonly list --uuid \| wc -l` |
+| `virt_type` | The virtualization technology the system runs under | virt | `virtualized_type` | post-processed by `virt.ProcessVirtType` |
+| `virt_virt` | Whether the system is a virtual guest or a virtualization host | virt |  | post-processed by `virt.ProcessVirtVirt` |
+| `virt_what` | The raw output of virt-what | virt_what | `infrastructure_type` | `virt-what` |
+| `yum_enabled_repolist` | The yum repositories enabled on the system | redhat_packages |  | `yum -C repolist enabled 2> /dev/null` |
 
 <details>
 <summary>30 internal facts (intermediate values, not reported)</summary>
 
-| Raw fact | Role | Fingerprint fact | Collected by: |
-| --- | --- | --- | :--- |
-| `internal_cpu_model_name_kvm` | virt |  | `model_name=$(cat /proc/cpuinfo 2>/dev/null \| grep '^model name\s*:' \| sed -n -e 's/^.*model name\s*:\s//p'); if [[ $model_name == *QEMU ]]; then echo "Y"; else echo "N"; fi` |
-| `internal_cpu_socket_count_cpuinfo` | cpu |  | `cat /proc/cpuinfo 2>/dev/null \| grep 'physical id' \| sort -u \| wc -l` |
-| `internal_cpu_socket_count_dmi` | cpu |  | `dmidecode -t 4 \| egrep 'Designation\|Status'` |
-| `internal_distro_standard_release` | etc_release |  | _(constant)_ |
-| `internal_dmi_chassis_asset_tag` | cloud_provider |  | `dmidecode -t chassis 2>/dev/null \| grep "Asset Tag"` |
-| `internal_dmi_system_product_name` | cloud_provider |  | `dmidecode -t system 2>/dev/null \| grep "Product Name"` |
-| `internal_dmi_system_uuid` | dmi |  | `dmidecode -s system-uuid 2>/dev/null` |
-| `internal_have_chkconfig` | check_dependencies |  | `command -v chkconfig` |
-| `internal_have_dmidecode` | check_dependencies |  | `command -v dmidecode` |
-| `internal_have_ifconfig` | check_dependencies |  | `command -v ifconfig` |
-| `internal_have_ifconfig_user` | check_dependencies |  | `command -v ifconfig` |
-| `internal_have_ip` | check_dependencies |  | `command -v ip` |
-| `internal_have_ip_user` | check_dependencies |  | `command -v ip` |
-| `internal_have_java` | check_dependencies |  | `command -v java` |
-| `internal_have_locate` | check_dependencies |  | `command -v locate`<br>`locate echo` |
-| `internal_have_rct_user` | check_dependencies |  | `command -v rct` |
-| `internal_have_rpm_user` | check_dependencies |  | `command -v rpm` |
-| `internal_have_subscription_manager` | check_dependencies |  | `command -v subscription-manager` |
-| `internal_have_systemctl` | check_dependencies |  | `command -v systemctl` |
-| `internal_have_tune2fs_user` | check_dependencies |  | `command -v tune2fs` |
-| `internal_have_unzip` | check_dependencies |  | `command -v unzip` |
-| `internal_have_virsh_user` | check_dependencies |  | `command -v virsh` |
-| `internal_have_virt_what` | check_dependencies |  | `command -v virt-what` |
-| `internal_have_yum` | check_dependencies |  | `command -v yum` |
-| `internal_kvm_found` | virt |  | `if [ -e /dev/kvm ]; then echo "Y"; else echo "N"; fi` |
-| `internal_release_file` | etc_release |  | `for i in \ /etc/debian_version \ {{ internal_distro_standard_release\|join(' ') }} \ /etc/lsb-release \ ; do [ -f $i ] && echo $i && break done;` |
-| `internal_sys_manufacturer` | virt |  | `dmidecode \| grep -A4 'System Information' \| grep 'Manufacturer' \| sed -n -e 's/^.*Manufacturer:\s//p'` |
-| `internal_system_user_count` | user_data |  | `cat /etc/passwd` |
-| `internal_xen_guest` | virt |  | `ps aux \| grep xend \| grep -v grep \| wc -l` |
-| `internal_xen_privcmd_found` | virt |  | `if [ -e /proc/xen/privcmd ]; then echo "Y"; else echo "N"; fi` |
+| Raw fact | Description | Role | Fingerprint fact | Collected by: |
+| --- | --- | --- | --- | :--- |
+| `internal_cpu_model_name_kvm` |  | virt |  | `model_name=$(cat /proc/cpuinfo 2>/dev/null \| grep '^model name\s*:' \| sed -n -e 's/^.*model name\s*...` |
+| `internal_cpu_socket_count_cpuinfo` |  | cpu |  | `cat /proc/cpuinfo 2>/dev/null \| grep 'physical id' \| sort -u \| wc -l` |
+| `internal_cpu_socket_count_dmi` |  | cpu |  | `dmidecode -t 4 \| egrep 'Designation\|Status'` |
+| `internal_distro_standard_release` |  | etc_release |  | _(constant)_ |
+| `internal_dmi_chassis_asset_tag` |  | cloud_provider |  | `dmidecode -t chassis 2>/dev/null \| grep "Asset Tag"` |
+| `internal_dmi_system_product_name` |  | cloud_provider |  | `dmidecode -t system 2>/dev/null \| grep "Product Name"` |
+| `internal_dmi_system_uuid` |  | dmi |  | `dmidecode -s system-uuid 2>/dev/null` |
+| `internal_have_chkconfig` |  | check_dependencies |  | `command -v chkconfig` |
+| `internal_have_dmidecode` |  | check_dependencies |  | `command -v dmidecode` |
+| `internal_have_ifconfig` |  | check_dependencies |  | `command -v ifconfig` |
+| `internal_have_ifconfig_user` |  | check_dependencies |  | `command -v ifconfig` |
+| `internal_have_ip` |  | check_dependencies |  | `command -v ip` |
+| `internal_have_ip_user` |  | check_dependencies |  | `command -v ip` |
+| `internal_have_java` |  | check_dependencies |  | `command -v java` |
+| `internal_have_locate` |  | check_dependencies |  | `command -v locate`<br>`locate echo` |
+| `internal_have_rct_user` |  | check_dependencies |  | `command -v rct` |
+| `internal_have_rpm_user` |  | check_dependencies |  | `command -v rpm` |
+| `internal_have_subscription_manager` |  | check_dependencies |  | `command -v subscription-manager` |
+| `internal_have_systemctl` |  | check_dependencies |  | `command -v systemctl` |
+| `internal_have_tune2fs_user` |  | check_dependencies |  | `command -v tune2fs` |
+| `internal_have_unzip` |  | check_dependencies |  | `command -v unzip` |
+| `internal_have_virsh_user` |  | check_dependencies |  | `command -v virsh` |
+| `internal_have_virt_what` |  | check_dependencies |  | `command -v virt-what` |
+| `internal_have_yum` |  | check_dependencies |  | `command -v yum` |
+| `internal_kvm_found` |  | virt |  | `if [ -e /dev/kvm ]; then echo "Y"; else echo "N"; fi` |
+| `internal_release_file` |  | etc_release |  | `for i in \ /etc/debian_version \ {{ internal_distro_standard_release\|join(' ') }} \ /etc/lsb-releas...` |
+| `internal_sys_manufacturer` |  | virt |  | `dmidecode \| grep -A4 'System Information' \| grep 'Manufacturer' \| sed -n -e 's/^.*Manufacturer:\s//...` |
+| `internal_system_user_count` |  | user_data |  | `cat /etc/passwd` |
+| `internal_xen_guest` |  | virt |  | `ps aux \| grep xend \| grep -v grep \| wc -l` |
+| `internal_xen_privcmd_found` |  | virt |  | `if [ -e /proc/xen/privcmd ]; then echo "Y"; else echo "N"; fi` |
 
 </details>
 
@@ -194,104 +195,104 @@ what the same endpoint returns by default, without an `Accept` header.
 
 19 facts.
 
-| Raw fact | Role | Fingerprint fact | Collected by: |
-| --- | --- | --- | :--- |
-| `architecture` | satellite | `architecture` | Satellite API |
-| `cores` | satellite | `cpu_core_count`, `cpu_count` | Satellite API |
-| `errata_out_of_date` | satellite |  | Satellite API |
-| `hostname` | satellite | `name` | Satellite API |
-| `ip_addresses` | satellite | `ip_addresses` | Satellite API |
-| `is_virtualized` | satellite | `infrastructure_type` | Satellite API |
-| `katello_agent_installed` | satellite |  | Satellite API |
-| `kernel_version` | satellite |  | Satellite API |
-| `last_checkin_time` | satellite | `system_last_checkin_date` | Satellite API |
-| `location` | satellite |  | Satellite API |
-| `mac_addresses` | satellite | `mac_addresses` | Satellite API |
-| `num_sockets` | satellite | `cpu_socket_count` | Satellite API |
-| `os_name` | satellite | `os_name` | Satellite API |
-| `os_release` | satellite | `is_redhat`, `os_release` | Satellite API |
-| `os_version` | satellite | `os_version` | Satellite API |
-| `packages_out_of_date` | satellite |  | Satellite API |
-| `registration_time` | satellite | `registration_time` | Satellite API |
-| `uuid` | satellite | `subscription_manager_id` | Satellite API |
-| `virt_type` | satellite | `virtualized_type` | Satellite API |
+| Raw fact | Description | Role | Fingerprint fact | Collected by: |
+| --- | --- | --- | --- | :--- |
+| `architecture` | The hardware architecture reported by Satellite | satellite | `architecture` | Satellite API |
+| `cores` | The number of CPU cores reported by Satellite | satellite | `cpu_core_count`, `cpu_count` | Satellite API |
+| `errata_out_of_date` | The count of errata the host is missing | satellite |  | Satellite API |
+| `hostname` | The host name recorded in Satellite | satellite | `name` | Satellite API |
+| `ip_addresses` | IP addresses recorded for the host in Satellite | satellite | `ip_addresses` | Satellite API |
+| `is_virtualized` | Whether Satellite considers the host virtualized | satellite | `infrastructure_type` | Satellite API |
+| `katello_agent_installed` | Whether the Katello agent is installed on the host | satellite |  | Satellite API |
+| `kernel_version` | The running kernel version reported by Satellite | satellite |  | Satellite API |
+| `last_checkin_time` | When the host last checked in with Satellite | satellite | `system_last_checkin_date` | Satellite API |
+| `location` | The Satellite location the host belongs to | satellite |  | Satellite API |
+| `mac_addresses` | MAC addresses recorded for the host in Satellite | satellite | `mac_addresses` | Satellite API |
+| `num_sockets` | The number of CPU sockets reported by Satellite | satellite | `cpu_socket_count` | Satellite API |
+| `os_name` | The operating system name reported by Satellite | satellite | `os_name` | Satellite API |
+| `os_release` | The operating system release reported by Satellite | satellite | `is_redhat`, `os_release` | Satellite API |
+| `os_version` | The operating system version reported by Satellite | satellite | `os_version` | Satellite API |
+| `packages_out_of_date` | The count of packages the host could upgrade | satellite |  | Satellite API |
+| `registration_time` | When the host was registered with Satellite | satellite | `registration_time` | Satellite API |
+| `uuid` | The unique identifier Satellite holds for the host | satellite | `subscription_manager_id` | Satellite API |
+| `virt_type` | The virtualization type reported by Satellite | satellite | `virtualized_type` | Satellite API |
 
 ## vCenter Server
 
 27 facts.
 
-| Raw fact | Role | Fingerprint fact | Collected by: |
-| --- | --- | --- | :--- |
-| `vm.cluster` | vm | `vm_cluster` | pyVmomi (vm) |
-| `vm.cpu_count` | vm | `cpu_count` | pyVmomi (vm) |
-| `vm.datacenter` | vm | `vm_datacenter` | pyVmomi (vm) |
-| `vm.dns_name` | vm | `name`, `vm_dns_name` | pyVmomi (vm) |
-| `vm.host.cpu_cores` | vm | `vm_host_core_count` | pyVmomi (vm) |
-| `vm.host.cpu_count` | vm | `vm_host_socket_count` | pyVmomi (vm) |
-| `vm.host.cpu_threads` | vm |  | pyVmomi (vm) |
-| `vm.host.name` | vm | `virtual_host_name` | pyVmomi (vm) |
-| `vm.host.uuid` | vm | `virtual_host_uuid` | pyVmomi (vm) |
-| `vm.ip_addresses` | vm | `ip_addresses` | pyVmomi (vm) |
-| `vm.is_template` | vm |  | pyVmomi (vm) |
-| `vm.last_check_in` | vm | `system_last_checkin_date` | pyVmomi (vm) |
-| `vm.mac_addresses` | vm | `mac_addresses` | pyVmomi (vm) |
-| `vm.memory_size` | vm | `system_memory_bytes` | pyVmomi (vm) |
-| `vm.name` | vm | `name` | pyVmomi (vm) |
-| `vm.os` | vm | `is_redhat`, `os_release` | pyVmomi (vm) |
-| `vm.state` | vm | `vm_state` | pyVmomi (vm) |
-| `vm.uuid` | vm | `vm_uuid` | pyVmomi (vm) |
-| `host.cluster` | host |  | pyVmomi (host) |
-| `host.cpu_cores` | host |  | pyVmomi (host) |
-| `host.cpu_count` | host |  | pyVmomi (host) |
-| `host.cpu_threads` | host |  | pyVmomi (host) |
-| `host.datacenter` | host |  | pyVmomi (host) |
-| `host.name` | host |  | pyVmomi (host) |
-| `host.uuid` | host |  | pyVmomi (host) |
-| `cluster.datacenter` | cluster |  | pyVmomi (cluster) |
-| `cluster.name` | cluster |  | pyVmomi (cluster) |
+| Raw fact | Description | Role | Fingerprint fact | Collected by: |
+| --- | --- | --- | --- | :--- |
+| `vm.cluster` | The cluster containing the virtual machine | vm | `vm_cluster` | pyVmomi (vm) |
+| `vm.cpu_count` | Virtual CPUs allocated to the virtual machine | vm | `cpu_count` | pyVmomi (vm) |
+| `vm.datacenter` | The datacenter containing the virtual machine | vm | `vm_datacenter` | pyVmomi (vm) |
+| `vm.dns_name` | The DNS name reported by VMware Tools in the guest | vm | `name`, `vm_dns_name` | pyVmomi (vm) |
+| `vm.host.cpu_cores` | CPU cores on the ESXi host running the virtual machine | vm | `vm_host_core_count` | pyVmomi (vm) |
+| `vm.host.cpu_count` | CPU sockets on the ESXi host running the virtual machine | vm | `vm_host_socket_count` | pyVmomi (vm) |
+| `vm.host.cpu_threads` | CPU threads on the ESXi host running the virtual machine | vm |  | pyVmomi (vm) |
+| `vm.host.name` | The name of the ESXi host running the virtual machine | vm | `virtual_host_name` | pyVmomi (vm) |
+| `vm.host.uuid` | The unique identifier of the ESXi host running the virtual machine | vm | `virtual_host_uuid` | pyVmomi (vm) |
+| `vm.ip_addresses` | IP addresses reported for the virtual machine | vm | `ip_addresses` | pyVmomi (vm) |
+| `vm.is_template` | Whether the virtual machine is a template rather than a running guest | vm |  | pyVmomi (vm) |
+| `vm.last_check_in` | When vCenter last had contact with the virtual machine | vm | `system_last_checkin_date` | pyVmomi (vm) |
+| `vm.mac_addresses` | MAC addresses of the virtual machine network adapters | vm | `mac_addresses` | pyVmomi (vm) |
+| `vm.memory_size` | Memory allocated to the virtual machine | vm | `system_memory_bytes` | pyVmomi (vm) |
+| `vm.name` | The virtual machine name as shown in vCenter | vm | `name` | pyVmomi (vm) |
+| `vm.os` | The guest operating system reported for the virtual machine | vm | `is_redhat`, `os_release` | pyVmomi (vm) |
+| `vm.state` | The power state of the virtual machine | vm | `vm_state` | pyVmomi (vm) |
+| `vm.uuid` | The unique identifier of the virtual machine | vm | `vm_uuid` | pyVmomi (vm) |
+| `host.cluster` | The cluster containing the ESXi host | host |  | pyVmomi (host) |
+| `host.cpu_cores` | CPU cores on the ESXi host | host |  | pyVmomi (host) |
+| `host.cpu_count` | CPU sockets on the ESXi host | host |  | pyVmomi (host) |
+| `host.cpu_threads` | CPU threads on the ESXi host | host |  | pyVmomi (host) |
+| `host.datacenter` | The datacenter containing the ESXi host | host |  | pyVmomi (host) |
+| `host.name` | The ESXi host name | host |  | pyVmomi (host) |
+| `host.uuid` | The unique identifier of the ESXi host | host |  | pyVmomi (host) |
+| `cluster.datacenter` | The datacenter containing the cluster | cluster |  | pyVmomi (cluster) |
+| `cluster.name` | The cluster name as shown in vCenter | cluster |  | pyVmomi (cluster) |
 
 ## OpenShift
 
 19 facts.
 
-| Raw fact | Role | Fingerprint fact | Collected by: |
-| --- | --- | --- | :--- |
-| `cluster__uuid` | cluster |  | OCP API (cluster) |
-| `cluster__version` | cluster |  | OCP API (cluster) |
-| `node__addresses` | node | `ip_addresses` | OCP API (node) |
-| `node__allocatable` | node |  | OCP API (node) |
-| `node__architecture` | node | `architecture` | OCP API (node) |
-| `node__capacity` | node | `cpu_count` (via `node__capacity__cpu`) | OCP API (node) |
-| `node__cluster_uuid` | node | `vm_cluster` | OCP API (node) |
-| `node__creation_timestamp` | node | `system_creation_date` | OCP API (node) |
-| `node__kernel_version` | node |  | OCP API (node) |
-| `node__labels` | node | `system_role` | OCP API (node) |
-| `node__machine_id` | node | `etc_machine_id` | OCP API (node) |
-| `node__name` | node | `name` | OCP API (node) |
-| `node__operating_system` | node |  | OCP API (node) |
-| `node__taints` | node |  | OCP API (node) |
-| `node__unschedulable` | node |  | OCP API (node) |
-| `workloads` | cluster |  | OCP API (`retrieve_workloads`)<br>fields: container_images, init_container_images, kind, labels, name, namespace |
-| `operators` | cluster |  | OCP API (`retrieve_operators`) |
-| `rhacm_metrics` | cluster |  | OCP API (`retrieve_rhacm_metrics`) |
-| `node_metrics` | cluster |  | OCP Prometheus query |
+| Raw fact | Description | Role | Fingerprint fact | Collected by: |
+| --- | --- | --- | --- | :--- |
+| `cluster__uuid` | The unique identifier of the OpenShift cluster | cluster |  | OCP API (cluster) |
+| `cluster__version` | The OpenShift version the cluster is running | cluster |  | OCP API (cluster) |
+| `node__addresses` | Network addresses reported for the node | node | `ip_addresses` | OCP API (node) |
+| `node__allocatable` | Resources on the node available for scheduling workloads | node |  | OCP API (node) |
+| `node__architecture` | The hardware architecture of the node | node | `architecture` | OCP API (node) |
+| `node__capacity` | The total CPU, memory and pod capacity of the node | node | `cpu_count` (via `node__capacity__cpu`) | OCP API (node) |
+| `node__cluster_uuid` | The identifier of the cluster the node belongs to | node | `vm_cluster` | OCP API (node) |
+| `node__creation_timestamp` | When the node was added to the cluster | node | `system_creation_date` | OCP API (node) |
+| `node__kernel_version` | The kernel version running on the node | node |  | OCP API (node) |
+| `node__labels` | Labels applied to the node, used to infer its role | node | `system_role` | OCP API (node) |
+| `node__machine_id` | The machine identifier of the node | node | `etc_machine_id` | OCP API (node) |
+| `node__name` | The node name within the cluster | node | `name` | OCP API (node) |
+| `node__operating_system` | The operating system running on the node | node |  | OCP API (node) |
+| `node__taints` | Scheduling taints applied to the node | node |  | OCP API (node) |
+| `node__unschedulable` | Whether the node is marked unschedulable | node |  | OCP API (node) |
+| `workloads` | Workloads running in the cluster, collected when the feature is enabled | cluster |  | OCP API (`retrieve_workloads`)<br>fields: container_images, init_container_images, kind, labels, nam... |
+| `operators` | Operators installed in the cluster | cluster |  | OCP API (`retrieve_operators`) |
+| `rhacm_metrics` | Red Hat Advanced Cluster Management metrics reported by the cluster | cluster |  | OCP API (`retrieve_rhacm_metrics`) |
+| `node_metrics` | Node CPU and hyperthreading metrics queried from cluster Prometheus | cluster |  | OCP Prometheus query |
 
 ## Ansible Controller
 
 4 facts.
 
-| Raw fact | Role | Fingerprint fact | Collected by: |
-| --- | --- | --- | :--- |
-| `comparison` | ansible |  | computed during inspection |
-| `hosts` | ansible |  | AAP API (`get_hosts`) |
-| `instance_details` | ansible | `name` (via `instance_details__system_name`), `os_version` (via `instance_details__version`) | AAP API (`get_instance_details`) |
-| `jobs` | ansible |  | computed during inspection |
+| Raw fact | Description | Role | Fingerprint fact | Collected by: |
+| --- | --- | --- | --- | :--- |
+| `comparison` | A comparison of hosts known to the controller against hosts seen elsewhere in the scan | ansible |  | computed during inspection |
+| `hosts` | Hosts in the Ansible Controller inventory | ansible |  | AAP API (`get_hosts`) |
+| `instance_details` | Version and identity details of the Ansible Controller instance | ansible | `name` (via `instance_details__system_name`), `os_version` (via `instance_details__version`) | AAP API (`get_instance_details`) |
+| `jobs` | Job and host metric counts from the Ansible Controller | ansible |  | computed during inspection |
 
 ## RHACS
 
 2 facts.
 
-| Raw fact | Role | Fingerprint fact | Collected by: |
-| --- | --- | --- | :--- |
-| `secured_units_current` | rhacs |  | RHACS API (`get_secured_units_current`) |
-| `secured_units_max` | rhacs |  | RHACS API (`get_secured_units_max`) |
+| Raw fact | Description | Role | Fingerprint fact | Collected by: |
+| --- | --- | --- | --- | :--- |
+| `secured_units_current` | The number of units RHACS is currently securing | rhacs |  | RHACS API (`get_secured_units_current`) |
+| `secured_units_max` | The highest number of units RHACS has secured | rhacs |  | RHACS API (`get_secured_units_max`) |
