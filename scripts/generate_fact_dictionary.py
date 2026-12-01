@@ -43,6 +43,27 @@ DESCRIPTIONS_PATH = REPO_ROOT / "docs" / "fact-descriptions.yaml"
 #: document; fact-dictionary.json always carries the full command.
 MAX_COMMAND_CHARS = 100
 
+COLUMN_HEADERS = {
+    "name": "Raw fact",
+    "description": "Description",
+    "role": "Role",
+    "fingerprint_facts": "Fingerprint fact",
+    "collected_by": "Collected by:",
+}
+
+#: Markdown variants: filename suffix -> columns, all rendered from the same
+#: JSON. ".md" is the real document -- it is what the API serves and what the
+#: release tag carries. The numbered ones are narrower cuts for demo purposes
+#: and are deliberately left out of the up-to-date check.
+MARKDOWN_VARIANTS = {
+    ".md": ("name", "description", "role", "fingerprint_facts", "collected_by"),
+    "2.md": ("name", "description", "role", "fingerprint_facts"),
+    "3.md": ("name", "description", "fingerprint_facts"),
+}
+
+#: Only these are verified by the `compare` subcommand.
+CHECKED_SUFFIXES = (".md", ".json")
+
 #: The one command that fixes any failure of the `compare` subcommand.
 FIX_COMMAND = "make generate-fact-dictionary"
 ERROR_TITLE = "Fact dictionary is out of date"
@@ -556,32 +577,40 @@ def _shorten(command):
     return shortened
 
 
-def _table(facts):
-    """Render facts as a Markdown table."""
-    lines = [
-        # "Collected by:" goes last because even truncated it is the widest
-        # column; trailing, it can run wide without squeezing the short ones.
-        # ":---" keeps its header left-aligned over them -- without it the
-        # cell inherits the browser default of a centred <th>.
-        "| Raw fact | Description | Role | Fingerprint fact | Collected by: |",
-        "| --- | --- | --- | --- | :--- |",
-    ]
-    for name, fact in facts:
-        fingerprints = ", ".join(
+def _cell(column, name, fact):
+    """Render one table cell."""
+    if column == "name":
+        return f"`{name}`"
+    if column == "fingerprint_facts":
+        return ", ".join(
             f"`{fingerprint}`" + (f" (via `{via}`)" if via else "")
             for fingerprint, via in fact["fingerprint_facts"].items()
         )
-        collected_by = _shorten(fact["collected_by"]).replace("|", "\\|")
-        description = fact["description"].replace("|", "\\|")
-        lines.append(
-            f"| `{name}` | {description} | {fact['role']} "
-            f"| {fingerprints} | {collected_by} |"
-        )
+    if column == "collected_by":
+        return _shorten(fact["collected_by"]).replace("|", "\\|")
+    return str(fact[column]).replace("|", "\\|")
+
+
+def _table(facts, columns):
+    """Render facts as a Markdown table with the given columns."""
+    # ":---" only for "Collected by:": it goes last because even truncated it
+    # is the widest column, and without the marker its header cell inherits
+    # the browser default of a centred <th> over left-aligned commands.
+    header = " | ".join(COLUMN_HEADERS[column] for column in columns)
+    rule = " | ".join(
+        ":---" if column == "collected_by" else "---" for column in columns
+    )
+
+    lines = [f"| {header} |", f"| {rule} |"]
+    for name, fact in facts:
+        cells = " | ".join(_cell(column, name, fact) for column in columns)
+        lines.append(f"| {cells} |")
     return lines
 
 
-def render_document(data):
-    """Render the structured document as Markdown."""
+def render_document(data, columns=None):
+    """Render the structured document as Markdown with the given columns."""
+    columns = columns or MARKDOWN_VARIANTS[".md"]
     version = data["version"]
     lines = [
         "# Red Hat Asset Discovery Facts Data Dictionary",
@@ -605,9 +634,13 @@ def render_document(data):
         "`docs/fact-dictionary.json` alongside it holds the same content in",
         "structured form, for tooling and for diffing two releases. That is",
         "what the same endpoint returns by default, without an `Accept` header.",
-        "It also carries the full text of any command truncated below.",
         "",
     ]
+    if "collected_by" in columns:
+        lines[-1:] = [
+            "It also carries the full text of any command truncated below.",
+            "",
+        ]
 
     for source_type, label in SOURCE_LABELS.items():
         facts = list(data["sources"][source_type].items())
@@ -615,7 +648,7 @@ def render_document(data):
         internal = [item for item in facts if item[1]["internal"]]
 
         lines += [f"## {label}", "", f"{len(public)} facts.", ""]
-        lines += _table(public)
+        lines += _table(public, columns)
         lines.append("")
 
         if internal:
@@ -625,17 +658,17 @@ def render_document(data):
                 "(intermediate values, not reported)</summary>",
                 "",
             ]
-            lines += _table(internal)
+            lines += _table(internal, columns)
             lines += ["", "</details>", ""]
 
     return "\n".join(lines).rstrip() + "\n"
 
 
 def generate_documents():
-    """Generate both artifacts.
+    """Generate every artifact.
 
-    :returns: ``{".md": <markdown>, ".json": <json>}``, both derived from the
-        same structured data in a single pass.
+    :returns: ``{suffix: <text>}`` for the JSON and each Markdown variant, all
+        derived from the same structured data in a single pass.
     """
     setup_django()
 
@@ -644,17 +677,22 @@ def generate_documents():
     all_facts = collect_facts()
     attach_fingerprints(all_facts, fingerprint_mappings())
     data = build_data(all_facts, infer_version())
-    return {".md": render_document(data), ".json": render_json(data)}
+
+    documents = {".json": render_json(data)}
+    for suffix, columns in MARKDOWN_VARIANTS.items():
+        documents[suffix] = render_document(data, columns)
+    return documents
 
 
-def _paths_for(md_path):
-    """Pair the Markdown path with its JSON companion."""
-    md = Path(md_path)
-    return {".md": md, ".json": md.with_suffix(".json")}
+def _paths_for(md_path, suffixes=None):
+    """Map each artifact suffix to its path, given the main Markdown path."""
+    base = str(Path(md_path).with_suffix(""))
+    suffixes = suffixes or (".json", *MARKDOWN_VARIANTS)
+    return {suffix: Path(base + suffix) for suffix in suffixes}
 
 
 def create_document_files(md_path):
-    """Write both artifacts, deriving the JSON path from the Markdown one."""
+    """Write every artifact, deriving the other paths from the Markdown one."""
     documents = generate_documents()
     for suffix, path in _paths_for(md_path).items():
         path.write_text(documents[suffix])
@@ -687,7 +725,7 @@ def compare_documents(md_path):
     stale = []
     details = []
 
-    for suffix, path in _paths_for(md_path).items():
+    for suffix, path in _paths_for(md_path, CHECKED_SUFFIXES).items():
         if not path.is_file():
             missing.append(str(path))
             continue
