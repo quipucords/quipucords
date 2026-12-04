@@ -158,7 +158,9 @@ class InspectTaskRunner(OpenShiftTaskRunner):
         for fact_name, metric in metrics.OCP_PROMETHEUS_METRICS.items():
             try:
                 extra_facts[fact_name] = metrics.retrieve_cluster_metrics(
-                    ocp_client, metric
+                    ocp_client,
+                    metric,
+                    timeout_seconds=settings.QUIPUCORDS_INSPECT_TASK_TIMEOUT,
                 )
             except OCPError as err:
                 cluster.errors[fact_name] = err
