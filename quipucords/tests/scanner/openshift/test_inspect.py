@@ -4,6 +4,7 @@ import os
 from unittest import mock
 
 import pytest
+from django.conf import settings
 from django.test import override_settings
 from kubernetes.client import ApiException
 
@@ -245,7 +246,7 @@ def test_inspect_with_success_cluster_metrics(  # noqa: PLR0913
         OpenShiftApi, "retrieve_rhacm_metrics", return_value=rhacm_metrics
     )
 
-    def retrieve_cluster_metrics(ocp_client, metric):
+    def retrieve_cluster_metrics(ocp_client, metric, **kwargs):
         for metric_name, reference_metric in metrics.OCP_PROMETHEUS_METRICS.items():
             if metric == reference_metric:
                 return cluster_metrics[metric_name]
@@ -267,6 +268,12 @@ def test_inspect_with_success_cluster_metrics(  # noqa: PLR0913
     assert scan_task.systems_unreachable == 0
 
     metrics.retrieve_cluster_metrics.assert_called_once()
+    # The Prometheus query must enforce a timeout to avoid hanging the worker
+    # indefinitely (DISCOVERY-1673).
+    assert (
+        metrics.retrieve_cluster_metrics.call_args.kwargs["timeout_seconds"]
+        == settings.QUIPUCORDS_INSPECT_TASK_TIMEOUT
+    )
     extra_facts = [fact for fact in scan_task.get_facts() if "node_metrics" in fact]
     assert len(extra_facts) == 1
     assert extra_facts[0]["node_metrics"] == cluster_metrics["node_metrics"]
