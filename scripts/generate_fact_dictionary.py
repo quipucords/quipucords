@@ -59,6 +59,7 @@ MARKDOWN_VARIANTS = {
     ".md": ("name", "description", "role", "fingerprint_facts", "collected_by"),
     "2.md": ("name", "description", "role", "fingerprint_facts"),
     "3.md": ("name", "description", "fingerprint_facts"),
+    "4.md": ("name", "description"),
 }
 
 #: Only these are verified by the `compare` subcommand.
