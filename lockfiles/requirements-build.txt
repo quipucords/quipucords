@@ -92,7 +92,7 @@ pycparser==3.12 ; (implementation_name == "cpython" and platform_python_implemen
     # via cffi
 semantic-version==2.10.0
     # via setuptools-rust
-semver==3.2.0
+semver==3.2.1
     # via changelog-chug
 setuptools-rust==1.14.0
     # via maturin
@@ -159,6 +159,7 @@ setuptools==84.2.1
     #   fqdn
     #   frozenlist
     #   gunicorn
+    #   inflection
     #   markupsafe
     #   maturin
     #   multidict
