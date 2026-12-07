@@ -36,6 +36,12 @@ import yaml
 REPO_ROOT = Path(__file__).resolve().parent.parent
 ROLES_GLOB = "quipucords/scanner/network/runner/roles/*/tasks/main.yml"
 
+#: The only hand-written input: fact name -> human-readable description.
+DESCRIPTIONS_PATH = REPO_ROOT / "docs" / "fact-descriptions.yaml"
+
+#: The artifacts generated from the structured data, in the order written.
+SUFFIXES = (".md", ".json")
+
 #: The one command that fixes any failure of the `compare` subcommand.
 FIX_COMMAND = "make generate-fact-dictionary"
 ERROR_TITLE = "Fact dictionary is out of date"
@@ -438,6 +444,60 @@ def attach_fingerprints(all_facts, mappings):
 # ---------------------------------------------------------------------------
 
 
+def load_descriptions(all_facts):
+    """Read the hand-written descriptions and check them against reality.
+
+    Descriptions are the one thing here that cannot be derived from the code,
+    so they are the one thing that can rot. The full fact list is already
+    known, so the mapping is validated in both directions: a key naming a
+    fact that does not exist is an error, and a public fact with no
+    description is reported as a coverage gap.
+    """
+    if not DESCRIPTIONS_PATH.is_file():
+        raise SystemExit(f"Error: {DESCRIPTIONS_PATH} is missing.")
+
+    described = yaml.safe_load(DESCRIPTIONS_PATH.read_text()) or {}
+    # Shown in messages; absolute when pointed outside the repo, as tests do.
+    relative = (
+        DESCRIPTIONS_PATH.relative_to(REPO_ROOT)
+        if DESCRIPTIONS_PATH.is_relative_to(REPO_ROOT)
+        else DESCRIPTIONS_PATH
+    )
+
+    unknown = []
+    for source_type, entries in described.items():
+        if source_type not in SOURCE_LABELS:
+            unknown.append(f"{source_type} (not a source type)")
+            continue
+        known = {fact.name for fact in all_facts[source_type]}
+        unknown += [
+            f"{source_type}.{name}" for name in entries or {} if name not in known
+        ]
+
+    if unknown:
+        raise SystemExit(
+            f"\nError: {relative} describes facts that do not exist:\n"
+            + "".join(f"  {entry}\n" for entry in sorted(unknown))
+            + "Remove them, or correct the name if the fact was renamed.\n"
+        )
+
+    missing = [
+        f"{source_type}.{fact.name}"
+        for source_type, facts in all_facts.items()
+        for fact in facts
+        if not fact.is_internal
+        and not (described.get(source_type) or {}).get(fact.name)
+    ]
+    if missing:
+        plural = "fact" if len(missing) == 1 else "facts"
+        sys.stderr.write(
+            f"Warning: {len(missing)} {plural} with no description in {relative}:\n"
+            + "".join(f"  {entry}\n" for entry in sorted(missing))
+        )
+
+    return described
+
+
 def build_data(all_facts, version):
     """Build the structured document: the canonical form of the dictionary.
 
@@ -446,10 +506,14 @@ def build_data(all_facts, version):
     rewritten table row. The Markdown is rendered from this, never alongside
     it, so the two artifacts cannot disagree.
     """
+    described = load_descriptions(all_facts)
+
     sources = {}
     for source_type in SOURCE_LABELS:
+        entries = described.get(source_type) or {}
         sources[source_type] = {
             fact.name: {
+                "description": entries.get(fact.name, ""),
                 "role": fact.role,
                 "collected_by": fact.collected_by,
                 "internal": fact.is_internal,
@@ -473,27 +537,22 @@ def render_json(data):
 
 
 def _table(facts):
-    """Render facts as a Markdown table."""
-    lines = [
-        # "Collected by:" goes last because it holds shell commands hundreds of
-        # characters long; trailing, it can run wide without squeezing the
-        # short columns. ":---" keeps its header left-aligned over them --
-        # without it the cell inherits the browser default of a centred <th>.
-        "| Raw fact | Role | Fingerprint fact | Collected by: |",
-        "| --- | --- | --- | :--- |",
-    ]
+    """Render facts as a Markdown table of fact name and description."""
+    lines = ["| Raw fact | Description |", "| --- | --- |"]
     for name, fact in facts:
-        fingerprints = ", ".join(
-            f"`{fingerprint}`" + (f" (via `{via}`)" if via else "")
-            for fingerprint, via in fact["fingerprint_facts"].items()
-        )
-        collected_by = fact["collected_by"].replace("|", "\\|")
-        lines.append(f"| `{name}` | {fact['role']} | {fingerprints} | {collected_by} |")
+        description = fact["description"].replace("|", "\\|")
+        lines.append(f"| `{name}` | {description} |")
     return lines
 
 
 def render_document(data):
-    """Render the structured document as Markdown."""
+    """Render the structured document as Markdown.
+
+    Only the fact name and its description: what each fact is called and what
+    it means. Everything else the dictionary knows -- the role or API that
+    collects a fact, the command behind it, the fingerprint fact it maps to --
+    stays in fact-dictionary.json, which is the canonical form.
+    """
     version = data["version"]
     lines = [
         "# Red Hat Asset Discovery Facts Data Dictionary",
@@ -503,9 +562,7 @@ def render_document(data):
         "> **Auto-generated.** Do not edit this file by hand -- run",
         "> `make generate-fact-dictionary` and commit the result.",
         "",
-        "Every raw fact Red Hat Asset Discovery collects, the role/API that",
-        "collects it, and the fingerprint fact (if any) it is mapped to by the",
-        "fingerprinter.",
+        "Every raw fact Red Hat Asset Discovery collects, and what it means.",
         "",
         "The copy of this document matching a released version of",
         "Red Hat Asset Discovery is available at:",
@@ -514,9 +571,11 @@ def render_document(data):
         "* `GET /api/v2/fact-dictionary/` with `Accept: text/markdown`, on a",
         "  running Red Hat Asset Discovery server",
         "",
-        "`docs/fact-dictionary.json` alongside it holds the same content in",
-        "structured form, for tooling and for diffing two releases. That is",
-        "what the same endpoint returns by default, without an `Accept` header.",
+        "`docs/fact-dictionary.json` alongside it holds the same facts in",
+        "structured form, each with the role or API that collects it, the",
+        "command behind it, and the fingerprint fact (if any) the fingerprinter",
+        "maps it to. That is what the same endpoint returns by default, without",
+        "an `Accept` header, and it is the form to diff between two releases.",
         "",
     ]
 
@@ -543,10 +602,10 @@ def render_document(data):
 
 
 def generate_documents():
-    """Generate both artifacts.
+    """Generate every artifact.
 
-    :returns: ``{".md": <markdown>, ".json": <json>}``, both derived from the
-        same structured data in a single pass.
+    :returns: ``{suffix: <text>}`` for the Markdown and the JSON, both derived
+        from the same structured data in a single pass.
     """
     setup_django()
 
@@ -555,17 +614,18 @@ def generate_documents():
     all_facts = collect_facts()
     attach_fingerprints(all_facts, fingerprint_mappings())
     data = build_data(all_facts, infer_version())
+
     return {".md": render_document(data), ".json": render_json(data)}
 
 
 def _paths_for(md_path):
-    """Pair the Markdown path with its JSON companion."""
-    md = Path(md_path)
-    return {".md": md, ".json": md.with_suffix(".json")}
+    """Map each artifact suffix to its path, given the Markdown path."""
+    base = str(Path(md_path).with_suffix(""))
+    return {suffix: Path(base + suffix) for suffix in SUFFIXES}
 
 
 def create_document_files(md_path):
-    """Write both artifacts, deriving the JSON path from the Markdown one."""
+    """Write every artifact, deriving the other paths from the Markdown one."""
     documents = generate_documents()
     for suffix, path in _paths_for(md_path).items():
         path.write_text(documents[suffix])
