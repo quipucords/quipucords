@@ -4,6 +4,7 @@ import json
 
 import pytest
 
+import scripts.generate_fact_dictionary as gfd
 from scripts.generate_fact_dictionary import (
     ERROR_TITLE,
     FIX_COMMAND,
@@ -19,6 +20,7 @@ from scripts.generate_fact_dictionary import (
     create_document_files,
     fingerprint_mappings,
     generate_documents,
+    load_descriptions,
     render_document,
     render_json,
 )
@@ -217,9 +219,16 @@ class TestStructuredData:
         assert set(data["sources"]) == set(ALL_SOURCE_TYPES)
 
         fact = data["sources"]["network"]["cpu_count"]
-        assert set(fact) == {"role", "collected_by", "internal", "fingerprint_facts"}
+        assert set(fact) == {
+            "description",
+            "role",
+            "collected_by",
+            "internal",
+            "fingerprint_facts",
+        }
         assert fact["role"] == "cpu"
         assert fact["internal"] is False
+        assert fact["description"]
 
     def test_fingerprint_facts_is_a_mapping(self):
         """Mappings are {fingerprint fact: nested raw key}, not a blob."""
@@ -248,6 +257,61 @@ class TestStructuredData:
         assert json.loads(render_json(data)) == data
 
 
+class TestDescriptions:
+    """Tests for the one hand-written input, docs/fact-descriptions.yaml."""
+
+    def test_every_public_fact_is_described(self, capsys):
+        """The checked-in descriptions cover every reported fact."""
+        load_descriptions(collect_facts())
+        assert "no description" not in capsys.readouterr().err
+
+    def test_describing_a_nonexistent_fact_is_an_error(self, tmp_path, monkeypatch):
+        """A stale key is a rename nobody propagated; fail rather than ignore."""
+        path = tmp_path / "fact-descriptions.yaml"
+        path.write_text("network:\n  no_such_fact: nope\n")
+        monkeypatch.setattr(gfd, "DESCRIPTIONS_PATH", path)
+
+        with pytest.raises(SystemExit) as exc_info:
+            load_descriptions(collect_facts())
+        assert "network.no_such_fact" in str(exc_info.value)
+
+    def test_unknown_source_type_is_an_error(self, tmp_path, monkeypatch):
+        """A key that is not a source type at all is also caught."""
+        path = tmp_path / "fact-descriptions.yaml"
+        path.write_text("nosuchsource:\n  a_fact: nope\n")
+        monkeypatch.setattr(gfd, "DESCRIPTIONS_PATH", path)
+
+        with pytest.raises(SystemExit) as exc_info:
+            load_descriptions(collect_facts())
+        assert "nosuchsource" in str(exc_info.value)
+
+    def test_missing_description_warns_without_failing(
+        self, tmp_path, monkeypatch, capsys
+    ):
+        """Coverage gaps are reported but must not block the build."""
+        path = tmp_path / "fact-descriptions.yaml"
+        path.write_text("network: {}\n")
+        monkeypatch.setattr(gfd, "DESCRIPTIONS_PATH", path)
+
+        load_descriptions(collect_facts())
+        assert "no description" in capsys.readouterr().err
+
+    def test_missing_file_is_an_error(self, tmp_path, monkeypatch):
+        """The descriptions file is required input, not optional."""
+        monkeypatch.setattr(gfd, "DESCRIPTIONS_PATH", tmp_path / "absent.yaml")
+        with pytest.raises(SystemExit):
+            load_descriptions(collect_facts())
+
+    def test_internal_facts_need_no_description(self, tmp_path, monkeypatch, capsys):
+        """Intermediate values are not reported, so they are not expected."""
+        path = tmp_path / "fact-descriptions.yaml"
+        path.write_text("network: {}\n")
+        monkeypatch.setattr(gfd, "DESCRIPTIONS_PATH", path)
+
+        load_descriptions(collect_facts())
+        assert "internal_have_dmidecode" not in capsys.readouterr().err
+
+
 class TestDocument:
     """Tests for rendering, writing and comparing the artifacts."""
 
@@ -267,6 +331,7 @@ class TestDocument:
                 **EMPTY_DATA["sources"],
                 "network": {
                     "a_fact": {
+                        "description": "A described fact",
                         "role": "a_role",
                         "collected_by": "`echo hi`",
                         "internal": False,
@@ -276,10 +341,18 @@ class TestDocument:
             },
         }
         document = render_document(data)
-        assert (
-            "| `a_fact` | a_role | `fp`, `fp2` (via `nested__key`) | `echo hi` |"
-            in document
-        )
+        assert "| `a_fact` | A described fact |" in document
+
+    def test_markdown_carries_only_name_and_description(self):
+        """Provenance stays in the JSON; the document is the vocabulary."""
+        documents = generate_documents()
+        assert "| Raw fact | Description |" in documents[".md"]
+        # A command that is in the JSON must not have leaked into a table row.
+        command = json.loads(documents[".json"])["sources"]["network"]["cpu_count"][
+            "collected_by"
+        ]
+        assert command
+        assert command not in documents[".md"]
 
     def test_generation_is_deterministic(self):
         """Generating twice produces identical output for both artifacts."""
