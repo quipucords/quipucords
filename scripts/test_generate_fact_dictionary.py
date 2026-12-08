@@ -323,6 +323,18 @@ class TestDocument:
         for label in SOURCE_LABELS.values():
             assert f"## {label}" in document
 
+    def test_product_name_comes_from_settings(self, settings):
+        """Branding is a build-time setting, not a name baked into the code."""
+        settings.QUIPUCORDS_PRODUCT_NAME = "Red Hat Asset Discovery"
+        document = render_document(EMPTY_DATA)
+
+        assert document.startswith("# Red Hat Asset Discovery Facts Data Dictionary")
+        assert "running Red Hat Asset Discovery server" in document
+
+    def test_upstream_product_name_is_quipucords(self):
+        """With nothing overridden, the document carries the upstream name."""
+        assert gfd.product_name() == "Quipucords"
+
     def test_markdown_is_rendered_from_the_structured_data(self):
         """The table reflects the JSON, so the two cannot disagree."""
         data = {

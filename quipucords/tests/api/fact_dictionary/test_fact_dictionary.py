@@ -1,6 +1,7 @@
 """Test the fact dictionary API view."""
 
 import pytest
+from django.conf import settings
 from rest_framework.reverse import reverse
 
 from api.fact_dictionary import view as fact_dictionary_view
@@ -42,7 +43,7 @@ class TestFactDictionary:
         assert response.status_code == 200
         assert response.headers["Content-Type"] == "text/markdown; charset=utf-8"
         assert response.text.startswith(
-            "# Red Hat Asset Discovery Facts Data Dictionary"
+            f"# {settings.QUIPUCORDS_PRODUCT_NAME} Facts Data Dictionary"
         )
 
     @pytest.mark.parametrize(
