@@ -189,10 +189,16 @@ class OpenShiftApi:
     # Reference: https://access.redhat.com/solutions/3775611
 
     @catch_k8s_exception
-    def metrics_query(self, query):
-        """Execute an OpenShift Prometheus Query."""
+    def metrics_query(self, query, **kwargs):
+        """Execute an OpenShift Prometheus Query.
+
+        A ``timeout_seconds`` keyword argument is translated to
+        ``_request_timeout`` by ``catch_k8s_exception`` and forwarded to the
+        underlying request so that an unresponsive Prometheus route cannot
+        block the scan task indefinitely.
+        """
         kube_config = self._configuration
-        metrics_host = self._metrics_host()
+        metrics_host = self._metrics_host(**kwargs)
         if not metrics_host:
             return []
         response = self._api_client.request(
@@ -200,17 +206,24 @@ class OpenShiftApi:
             url=f"https://{metrics_host}/api/v1/query",
             query_params={"query": query},
             headers=kube_config.api_key,
+            **kwargs,
         )
 
         json_response = json.loads(response.data)
         return [r["metric"] for r in json_response["data"]["result"]]
 
     @catch_k8s_exception
-    def _metrics_host(self):
-        """Return the Prometheus host to use for accessing metrics."""
+    def _metrics_host(self, **kwargs):
+        """Return the Prometheus host to use for accessing metrics.
+
+        A ``timeout_seconds`` keyword argument (translated to
+        ``_request_timeout`` by ``catch_k8s_exception``) is forwarded to the
+        route lookup so it cannot block the scan task indefinitely.
+        """
         route_list = self._list_routes(
             namespace="openshift-monitoring",
             field_selector="metadata.name=prometheus-k8s",
+            **kwargs,
         )
         if len(route_list) != 1:
             logger.warning(

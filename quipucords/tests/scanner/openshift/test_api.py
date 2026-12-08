@@ -13,6 +13,7 @@ from kubernetes.client import Configuration as KubeConfig
 from kubernetes.dynamic.exceptions import ResourceNotFoundError
 from kubernetes.dynamic.resource import ResourceInstance
 from requests.exceptions import InvalidURL
+from urllib3.exceptions import MaxRetryError
 
 from scanner.openshift.api import OpenShiftApi, optional_openshift_resource
 from scanner.openshift.entities import (
@@ -542,6 +543,47 @@ def test_metrics_query(
     for query_item in query_response:
         assert "instance" in query_item
         assert "metric" not in query_item
+
+
+def test_metrics_query_forwards_timeout(ocp_client: OpenShiftApi, mocker):
+    """Ensure timeout_seconds is forwarded as _request_timeout to the request."""
+    mocker.patch.object(ocp_client, "_metrics_host", return_value="prometheus.example")
+    request_mock = mocker.patch.object(
+        ocp_client._api_client,
+        "request",
+        return_value=mock.Mock(data='{"data": {"result": []}}'),
+    )
+
+    ocp_client.metrics_query("some_query", timeout_seconds=600)
+
+    assert request_mock.call_args.kwargs["_request_timeout"] == 600
+
+
+def test_metrics_host_forwards_timeout(ocp_client: OpenShiftApi, mocker):
+    """Ensure the metrics route lookup also enforces the timeout."""
+    list_routes_mock = mocker.patch.object(
+        ocp_client,
+        "_list_routes",
+        return_value=[{"spec": {"host": "prometheus.example"}}],
+    )
+
+    ocp_client._metrics_host(timeout_seconds=600)
+
+    assert list_routes_mock.call_args.kwargs["_request_timeout"] == 600
+
+
+def test_metrics_query_timeout_raises_ocp_error(ocp_client: OpenShiftApi, mocker):
+    """A Prometheus request timeout must propagate as OCPError, not hang."""
+    mocker.patch.object(ocp_client, "_metrics_host", return_value="prometheus.example")
+    timeout = MaxRetryError(
+        pool=mock.Mock(),
+        url="https://prometheus.example/api/v1/query",
+        reason=TimeoutError("read timed out"),
+    )
+    mocker.patch.object(ocp_client._api_client, "request", side_effect=timeout)
+
+    with pytest.raises(OCPError):
+        ocp_client.metrics_query("some_query", timeout_seconds=600)
 
 
 @pytest.mark.vcr(VCRCassettes.OCP_DISCOVERER_CACHE, VCRCassettes.OCP_NODE)
