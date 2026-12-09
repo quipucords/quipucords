@@ -1,20 +1,20 @@
 # Human-readable descriptions for the facts Discovery collects.
 #
-# This is the one hand-maintained input to the fact dictionary. Everything
-# else in docs/fact-dictionary.{md,json} is derived from the code and so
-# cannot go stale; these cannot be derived, so the generator checks them
-# against the real fact list instead:
+# The fact description is the one hand-maintained input to the fact dictionary,
+# everything else is derived from the code and cannot go stale; these cannot be derived,
+# so the generator checks them against the real fact list instead:
 #
 #   * a key naming a fact that does not exist is an error -- a typo, or a
 #     fact that was renamed or removed without the description following it;
 #   * a public fact with no description is reported as a coverage gap but
 #     does not fail the build.
 #
-# Internal facts (those named internal_*) are intermediate values that are
-# not reported, and are not expected to have descriptions.
+# Internal facts (named internal_*) are intermediate values that are
+# not reported and are not expected to have descriptions.
 #
-# Keys are grouped by source type and must match the fact names exactly.
-# Run `make generate-fact-dictionary` after editing.
+# Note:
+# - Keys are grouped by source type and must match the fact names exactly.
+# - Run `make generate-fact-dictionary` after editing.
 
 network:
   azure_offer: The Azure marketplace offer the system was launched from

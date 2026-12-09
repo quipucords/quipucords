@@ -115,8 +115,6 @@ else
 	$(error Specify either SEGMENT=<major|minor|patch> or VERSION=<x.y.z>)
 endif
 	$(MAKE) lock-requirements
-	# The fact dictionary records the version it describes, so it must follow a bump.
-	$(MAKE) generate-fact-dictionary
 
 .PHONY: lock-requirements
 lock-requirements: lock-main-requirements lock-build-requirements

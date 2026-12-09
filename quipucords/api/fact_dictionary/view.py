@@ -10,8 +10,6 @@ from rest_framework.decorators import api_view, renderer_classes
 from rest_framework.exceptions import NotFound
 from rest_framework.renderers import BaseRenderer, BrowsableAPIRenderer, JSONRenderer
 
-from quipucords.release import infer_version
-
 DOCS_DIR: Path = settings.BASE_DIR.parent / "docs"
 
 JSON_MEDIA_TYPE = "application/json"
@@ -29,19 +27,19 @@ VARIANTS = {
     ),
 }
 
-#: Served unless the client explicitly asks for something else.
+#: The API serves JSON by default, the client can optionally ask for Markdown.
 DEFAULT_MEDIA_TYPE = JSON_MEDIA_TYPE
 
 MISSING_MESSAGE = (
     "The fact dictionary is not available. It is generated from the code and "
     "committed to the repository; run 'make generate-fact-dictionary' to "
     "create docs/fact-dictionary.md and docs/fact-dictionary.json. If you are "
-    "running a built image, this is a packaging bug."
+    "running a built image, this is a packaging issue."
 )
 
 
 class MarkdownRenderer(BaseRenderer):
-    """Lets DRF negotiate text/markdown.
+    """Let DRF negotiate text/markdown.
 
     Without it, ``Accept: text/markdown`` would be answered with 406 before
     the view runs, because DRF's default renderers only offer JSON and the
@@ -71,12 +69,9 @@ class MarkdownRenderer(BaseRenderer):
     responses={
         200: OpenApiResponse(
             description=(
-                "The facts data dictionary for this release. Returns the "
-                "structured JSON form by default, or the rendered document "
-                "for 'Accept: text/markdown'. Both are byte-identical to "
-                "docs/fact-dictionary.{json,md} at the matching release tag. "
-                "The version described is stated in the document itself and "
-                "in the Content-Disposition filename."
+                "The facts data dictionary for this server. Returns the "
+                "structured JSON form by default or the optional Markdown "
+                "document when the Accept header is set to 'text/markdown'."
             )
         ),
         404: OpenApiResponse(description="The document is not bundled in this build."),
@@ -85,7 +80,7 @@ class MarkdownRenderer(BaseRenderer):
 @api_view(["GET"])
 @renderer_classes([JSONRenderer, MarkdownRenderer, BrowsableAPIRenderer])
 def fact_dictionary(request) -> HttpResponse:
-    """Return the facts data dictionary for the running Discovery release.
+    """Return the facts data dictionary for the running server.
 
     The documents are generated from the code at build time by
     ``scripts/generate_fact_dictionary.py`` and shipped in the image, so what
@@ -93,20 +88,12 @@ def fact_dictionary(request) -> HttpResponse:
     streamed verbatim rather than re-serialised, so that this endpoint and the
     copies at the release tag cannot disagree.
     """
-    # Anything that is not an explicit request for Markdown -- including a
-    # browser asking for text/html -- gets the structured JSON.
     media_type = request.accepted_renderer.media_type
     path, content_type = VARIANTS.get(media_type, VARIANTS[DEFAULT_MEDIA_TYPE])
 
     if not path.is_file():
-        # In a built image these files always exist, so an absence is a
-        # packaging bug worth reporting plainly rather than papering over by
-        # generating on the fly. Running from a source checkout it just means
-        # nobody has generated them yet, so name the command that does.
         raise NotFound(MISSING_MESSAGE)
 
     response = HttpResponse(path.read_text(), content_type=content_type)
-    response["Content-Disposition"] = (
-        f'inline; filename="fact-dictionary-{infer_version()}{path.suffix}"'
-    )
+    response["Content-Disposition"] = f'inline; filename="fact-dictionary{path.suffix}"'
     return response

@@ -203,10 +203,7 @@ class TestAttachFingerprints:
         assert facts["network"][0].fingerprint_facts == []
 
 
-EMPTY_DATA = {
-    "version": "9.9.9",
-    "sources": {source_type: {} for source_type in ALL_SOURCE_TYPES},
-}
+EMPTY_DATA = {"sources": {source_type: {} for source_type in ALL_SOURCE_TYPES}}
 
 
 class TestStructuredData:
@@ -214,8 +211,8 @@ class TestStructuredData:
 
     def test_shape(self):
         """Facts are keyed by name, one value per field."""
-        data = build_data(collect_facts(), "9.9.9")
-        assert data["version"] == "9.9.9"
+        data = build_data(collect_facts())
+        assert set(data) == {"sources"}
         assert set(data["sources"]) == set(ALL_SOURCE_TYPES)
 
         fact = data["sources"]["network"]["cpu_count"]
@@ -234,7 +231,7 @@ class TestStructuredData:
         """Mappings are {fingerprint fact: nested raw key}, not a blob."""
         facts = collect_facts()
         attach_fingerprints(facts, fingerprint_mappings())
-        data = build_data(facts, "9.9.9")
+        data = build_data(facts)
 
         assert data["sources"]["network"]["cpu_count"]["fingerprint_facts"] == {
             "cpu_count": ""
@@ -246,14 +243,14 @@ class TestStructuredData:
 
     def test_internal_facts_are_flagged(self):
         """A consumer should not need to know the naming convention."""
-        data = build_data(collect_facts(), "9.9.9")
+        data = build_data(collect_facts())
         network = data["sources"]["network"]
         assert network["internal_have_dmidecode"]["internal"] is True
         assert network["cpu_count"]["internal"] is False
 
     def test_json_is_valid_and_round_trips(self):
         """The serialised form parses back to the same structure."""
-        data = build_data(collect_facts(), "9.9.9")
+        data = build_data(collect_facts())
         assert json.loads(render_json(data)) == data
 
 
@@ -315,10 +312,9 @@ class TestDescriptions:
 class TestDocument:
     """Tests for rendering, writing and comparing the artifacts."""
 
-    def test_render_includes_version_and_sources(self):
-        """The rendered doc stamps the version and covers every source."""
+    def test_render_includes_every_source(self):
+        """The rendered doc covers every source."""
         document = render_document(EMPTY_DATA)
-        assert "version: **9.9.9**" in document
         # Headings use the source type names the Discovery UI shows.
         for label in SOURCE_LABELS.values():
             assert f"## {label}" in document
@@ -329,7 +325,7 @@ class TestDocument:
         document = render_document(EMPTY_DATA)
 
         assert document.startswith("# Red Hat Asset Discovery Facts Data Dictionary")
-        assert "running Red Hat Asset Discovery server" in document
+        assert "every raw fact Red Hat Asset Discovery collects" in document
 
     def test_upstream_product_name_is_quipucords(self):
         """With nothing overridden, the document carries the upstream name."""
@@ -338,7 +334,6 @@ class TestDocument:
     def test_markdown_is_rendered_from_the_structured_data(self):
         """The table reflects the JSON, so the two cannot disagree."""
         data = {
-            "version": "9.9.9",
             "sources": {
                 **EMPTY_DATA["sources"],
                 "network": {

@@ -5,7 +5,6 @@ from django.conf import settings
 from rest_framework.reverse import reverse
 
 from api.fact_dictionary import view as fact_dictionary_view
-from quipucords.release import infer_version
 
 
 @pytest.mark.django_db
@@ -21,7 +20,6 @@ class TestFactDictionary:
         assert response.headers["Content-Type"] == "application/json"
 
         payload = response.json()
-        assert payload["version"] == infer_version()
         assert payload["sources"]["network"]["cpu_count"]["role"] == "cpu"
 
     @pytest.mark.parametrize("accept", ["*/*", "application/json", "text/html", ""])
@@ -33,7 +31,7 @@ class TestFactDictionary:
 
         assert response.status_code == 200
         assert response.headers["Content-Type"] == "application/json"
-        assert set(response.json()) == {"version", "sources"}
+        assert set(response.json()) == {"sources"}
 
     def test_serves_markdown_when_requested(self, client_logged_in):
         """Accept: text/markdown returns the rendered document."""
@@ -55,7 +53,7 @@ class TestFactDictionary:
         url = reverse("v2:fact-dictionary")
         response = client_logged_in.get(url, headers={"accept": accept})
 
-        expected = f'filename="fact-dictionary-{infer_version()}{suffix}"'
+        expected = f'filename="fact-dictionary{suffix}"'
         assert expected in response.headers["Content-Disposition"]
 
     @pytest.mark.parametrize(
@@ -72,18 +70,6 @@ class TestFactDictionary:
         response = client_logged_in.get(url, headers={"accept": accept})
         on_disk = (DOCS_DIR / f"fact-dictionary{suffix}").read_text()
         assert response.text == on_disk
-
-    def test_reports_the_running_version(self, client_logged_in):
-        """The served document and filename identify the running release."""
-        url = reverse("v2:fact-dictionary")
-        response = client_logged_in.get(url, headers={"accept": "text/markdown"})
-
-        version = infer_version()
-        assert f"version: **{version}**" in response.text
-        assert (
-            f'filename="fact-dictionary-{version}.md"'
-            in (response.headers["Content-Disposition"])
-        )
 
     def test_requires_authentication(self, client_logged_out):
         """The endpoint is not public."""
