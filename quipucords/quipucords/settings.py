@@ -531,10 +531,6 @@ QUIPUCORDS_LIGHTSPEED_REPORT_SLICE_SIZE = env.int(
 QUIPUCORDS_LIGHTSPEED_DATA_COLLECTOR_LABEL = env.str(
     "QUIPUCORDS_LIGHTSPEED_DATA_COLLECTOR_LABEL", "qpc"
 )
-
-# The product name to use in anything a user reads. Defaults to the upstream
-# name; the downstream build overrides the Containerfile ARG of the same name
-# from .tekton/downstream-build-arguments.conf.
 QUIPUCORDS_PRODUCT_NAME = env.str("QUIPUCORDS_PRODUCT_NAME", "Quipucords")
 
 QUIPUCORDS_LOG_ALL_ENV_VARS_AT_STARTUP = env.bool(

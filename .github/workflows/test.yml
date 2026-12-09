@@ -47,11 +47,6 @@ jobs:
             check-db-migrations-needed,
             test-coverage,
             test-sudo-list,
-            # Fails the build when docs/fact-dictionary.md no longer matches
-            # the facts the code collects. Same treatment as test-sudo-list:
-            # a checked-in generated document is part of the build, so it is
-            # blocking. `make generate-fact-dictionary` is the fix, and the
-            # failure says so.
             test-fact-dictionary,
           ]
         python-version: ["3.12"]
