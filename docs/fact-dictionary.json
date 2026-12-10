@@ -121,12 +121,12 @@
         "fingerprint_facts": {}
       },
       "date_anaconda_log": {
-        "description": "The creation date of the Anaconda kickstart file, used to estimate when the system was installed",
+        "description": "The modification date of the Anaconda kickstart file, used to estimate when the system was installed",
         "role": "date",
         "collected_by": "`ls --full-time /root/anaconda-ks.cfg 2>/dev/null | grep -o '[0-9]\\{4\\}-[0-9]\\{2\\}-[0-9]\\{2\\}'`",
         "internal": false,
         "fingerprint_facts": {
-          "date_anaconda_log": ""
+          "system_creation_date": ""
         }
       },
       "date_filesystem_create": {
@@ -135,16 +135,16 @@
         "collected_by": "`fs_date=$(tune2fs -l $(mount | egrep '/ type' | grep -o '/dev.* on' | sed -e 's/\\on//g') 2>/dev/null | grep 'Filesystem created' | sed 's/Filesystem created:\\s*//g'); if [[ $fs_date ]]; then date +'%F' -d \"$fs_date\"; else echo \"\" ; fi`",
         "internal": false,
         "fingerprint_facts": {
-          "date_filesystem_create": ""
+          "system_creation_date": ""
         }
       },
       "date_machine_id": {
-        "description": "The creation date of /etc/machine-id",
+        "description": "The modification date of /etc/machine-id",
         "role": "date",
         "collected_by": "`if [ -f /etc/machine-id ] ; then ls --full-time /etc/machine-id 2>/dev/null | grep -o '[0-9]\\{4\\}-[0-9]\\{2\\}-[0-9]\\{2\\}' ; fi`",
         "internal": false,
         "fingerprint_facts": {
-          "date_machine_id": ""
+          "system_creation_date": ""
         }
       },
       "dmi_bios_vendor": {
@@ -308,7 +308,7 @@
       "etc_release_name": {
         "description": "The operating system name from the release file",
         "role": "etc_release",
-        "collected_by": "`cat {{ internal_release_file }}`<br>`lsb_release -si -sr`<br>`uname -s -r`",
+        "collected_by": "`. /etc/lsb-release && echo \"$DISTRIB_ID\" && echo \"$DISTRIB_RELEASE\"`<br>`cat {{ internal_release_file }}`<br>`lsb_release -si -sr`<br>`uname -s -r`",
         "internal": false,
         "fingerprint_facts": {
           "os_name": ""
@@ -317,7 +317,7 @@
       "etc_release_release": {
         "description": "The full release string from the operating system release file",
         "role": "etc_release",
-        "collected_by": "`cat {{ internal_release_file }}`<br>`lsb_release -si -sr`<br>`uname -s -r`",
+        "collected_by": "`. /etc/lsb-release && echo \"$DISTRIB_ID\" && echo \"$DISTRIB_RELEASE\"`<br>`cat {{ internal_release_file }}`<br>`lsb_release -si -sr`<br>`uname -s -r`",
         "internal": false,
         "fingerprint_facts": {
           "os_release": ""
@@ -326,7 +326,7 @@
       "etc_release_version": {
         "description": "The operating system version from the release file",
         "role": "etc_release",
-        "collected_by": "`cat {{ internal_release_file }}`<br>`lsb_release -si -sr`<br>`uname -s -r`",
+        "collected_by": "`. /etc/lsb-release && echo \"$DISTRIB_ID\" && echo \"$DISTRIB_RELEASE\"`<br>`cat {{ internal_release_file }}`<br>`lsb_release -si -sr`<br>`uname -s -r`",
         "internal": false,
         "fingerprint_facts": {
           "os_version": ""
@@ -620,14 +620,18 @@
         "role": "ip",
         "collected_by": "`ip address show | cat -`",
         "internal": false,
-        "fingerprint_facts": {}
+        "fingerprint_facts": {
+          "ip_addresses": "ip_address_show_ipv4/ip_address_show_ipv6"
+        }
       },
       "ip_address_show_ipv6": {
         "description": "IPv6 addresses reported by the ip command",
         "role": "ip",
         "collected_by": "`ip address show | cat -`",
         "internal": false,
-        "fingerprint_facts": {}
+        "fingerprint_facts": {
+          "ip_addresses": "ip_address_show_ipv4/ip_address_show_ipv6"
+        }
       },
       "ip_address_show_mac": {
         "description": "MAC addresses reported by the ip command",
@@ -987,7 +991,9 @@
         "role": "subman",
         "collected_by": "`subscription-manager list --consumed 2>/dev/null | grep -e '^SKU' -e '^Subscription Name' | sed -n -e 's/SKU\\s*.\\s*//p' -e 's/Subscription Name\\s*.\\s*//p' | awk '{ ORS = (NR%2 ? \" - \" {{\":\"}} RS) } 1'`",
         "internal": false,
-        "fingerprint_facts": {}
+        "fingerprint_facts": {
+          "entitlements": ""
+        }
       },
       "subman_cpu_core_per_socket": {
         "description": "Cores per socket as reported by subscription-manager",
@@ -1179,6 +1185,15 @@
           "cpu_count": ""
         }
       },
+      "entitlements": {
+        "description": "The subscriptions the host consumes, each with its name, amount and validity dates",
+        "role": "satellite",
+        "collected_by": "Satellite API (host subscriptions)",
+        "internal": false,
+        "fingerprint_facts": {
+          "entitlements": ""
+        }
+      },
       "errata_out_of_date": {
         "description": "The count of errata the host is missing",
         "role": "satellite",
@@ -1192,6 +1207,7 @@
         "collected_by": "Satellite API",
         "internal": false,
         "fingerprint_facts": {
+          "infrastructure_type": "",
           "name": ""
         }
       },
@@ -1267,6 +1283,7 @@
         "collected_by": "Satellite API",
         "internal": false,
         "fingerprint_facts": {
+          "is_redhat": "",
           "os_name": ""
         }
       },
@@ -1302,7 +1319,7 @@
         "collected_by": "Satellite API",
         "internal": false,
         "fingerprint_facts": {
-          "registration_time": ""
+          "system_creation_date": ""
         }
       },
       "uuid": {
@@ -1321,6 +1338,24 @@
         "internal": false,
         "fingerprint_facts": {
           "virtualized_type": ""
+        }
+      },
+      "virtual_host_name": {
+        "description": "The name of the hypervisor hosting this system, when Satellite reports one",
+        "role": "satellite",
+        "collected_by": "Satellite API (subscription facet virtual host)",
+        "internal": false,
+        "fingerprint_facts": {
+          "virtual_host_name": ""
+        }
+      },
+      "virtual_host_uuid": {
+        "description": "The unique identifier of the hypervisor hosting this system, when Satellite reports one",
+        "role": "satellite",
+        "collected_by": "Satellite API (subscription facet virtual host)",
+        "internal": false,
+        "fingerprint_facts": {
+          "virtual_host_uuid": ""
         }
       }
     },
@@ -1422,7 +1457,7 @@
         "fingerprint_facts": {}
       },
       "vm.last_check_in": {
-        "description": "When vCenter last had contact with the virtual machine",
+        "description": "The time of the scan, recorded only when the virtual machine is powered on",
         "role": "vm",
         "collected_by": "pyVmomi (vm)",
         "internal": false,
@@ -1702,7 +1737,7 @@
     },
     "ansible": {
       "comparison": {
-        "description": "A comparison of hosts known to the controller against hosts seen elsewhere in the scan",
+        "description": "A comparison of the hosts in the controller inventory against the hosts that have run automation",
         "role": "ansible",
         "collected_by": "computed during inspection",
         "internal": false,
@@ -1726,7 +1761,7 @@
         }
       },
       "jobs": {
-        "description": "Job and host metric counts from the Ansible Controller",
+        "description": "Job IDs and the unique hosts that have run automation; the job IDs are empty when the hosts come from host metrics",
         "role": "ansible",
         "collected_by": "computed during inspection",
         "internal": false,

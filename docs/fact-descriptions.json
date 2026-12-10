@@ -46,13 +46,13 @@
       "description": "The CPU vendor identifier"
     },
     "date_anaconda_log": {
-      "description": "The creation date of the Anaconda kickstart file, used to estimate when the system was installed"
+      "description": "The modification date of the Anaconda kickstart file, used to estimate when the system was installed"
     },
     "date_filesystem_create": {
       "description": "The creation date of the root filesystem"
     },
     "date_machine_id": {
-      "description": "The creation date of /etc/machine-id"
+      "description": "The modification date of /etc/machine-id"
     },
     "dmi_bios_vendor": {
       "description": "The BIOS vendor reported by DMI"
@@ -383,6 +383,9 @@
     "cores": {
       "description": "The number of CPU cores reported by Satellite"
     },
+    "entitlements": {
+      "description": "The subscriptions the host consumes, each with its name, amount and validity dates"
+    },
     "errata_out_of_date": {
       "description": "The count of errata the host is missing"
     },
@@ -433,6 +436,12 @@
     },
     "virt_type": {
       "description": "The virtualization type reported by Satellite"
+    },
+    "virtual_host_name": {
+      "description": "The name of the hypervisor hosting this system, when Satellite reports one"
+    },
+    "virtual_host_uuid": {
+      "description": "The unique identifier of the hypervisor hosting this system, when Satellite reports one"
     }
   },
   "vcenter": {
@@ -470,7 +479,7 @@
       "description": "Whether the virtual machine is a template rather than a running guest"
     },
     "vm.last_check_in": {
-      "description": "When vCenter last had contact with the virtual machine"
+      "description": "The time of the scan, recorded only when the virtual machine is powered on"
     },
     "vm.mac_addresses": {
       "description": "MAC addresses of the virtual machine network adapters"
@@ -579,7 +588,7 @@
   },
   "ansible": {
     "comparison": {
-      "description": "A comparison of hosts known to the controller against hosts seen elsewhere in the scan"
+      "description": "A comparison of the hosts in the controller inventory against the hosts that have run automation"
     },
     "hosts": {
       "description": "Hosts in the Ansible Controller inventory"
@@ -588,7 +597,7 @@
       "description": "Version and identity details of the Ansible Controller instance"
     },
     "jobs": {
-      "description": "Job and host metric counts from the Ansible Controller"
+      "description": "Job IDs and the unique hosts that have run automation; the job IDs are empty when the hosts come from host metrics"
     }
   },
   "rhacs": {

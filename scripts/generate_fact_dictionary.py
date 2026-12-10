@@ -83,6 +83,21 @@ FINGERPRINT_BRANCH_SEEDS = {
         {"subman_virt_is_guest": True},
         {"hostnamectl": {"value": {"chassis": "vm"}}},
         {"hostnamectl": {"value": {"chassis": "desktop"}}},
+        # An entitlement is only recorded for a list entry that has a name.
+        {"subman_consumed": [{"name": "Red Hat Enterprise Linux"}]},
+        # Every raw date fact is replaced by system_creation_date. Only the
+        # most accurate one present wins, so seed them one pass at a time.
+        {"date_filesystem_create": "2024-01-01"},
+        {"date_anaconda_log": "2024-01-01"},
+        {"date_machine_id": "2024-01-01"},
+    ),
+    "satellite": (
+        # is_redhat is read from os_release when os_name is empty, else os_name.
+        {"os_name": "RedHat"},
+        # A "virt-who-<n>" hostname is what marks a system as a hypervisor.
+        {"hostname": "virt-who-host-1"},
+        {"entitlements": [{"name": "Red Hat Enterprise Linux"}]},
+        {"registration_time": "2024-01-01 00:00:00"},
     ),
     "vcenter": ({"vm.dns_name": "host.example.com"},),
 }
@@ -123,12 +138,16 @@ def _parse_roles():
     """Read the network Ansible roles.
 
     :returns: tuple of (registers, references, roles, expressions) where
-        ``registers`` maps a ``register:`` name to the ``raw:`` command that
+        ``registers`` maps a ``register:`` name to the ``raw:`` commands that
         produced it, ``references`` maps a fact name to the variable names its
         value refers to, ``roles`` maps a fact name to the role that sets it,
         and ``expressions`` maps a fact name to its ``set_fact`` value.
+
+    A register name can be assigned by more than one task -- the etc_release
+    role fills ``internal_lsb_release`` from either of two commands, whichever
+    its ``when:`` conditions select -- so every command is kept.
     """
-    registers: dict[str, str] = {}
+    registers: dict[str, set[str]] = {}
     references: dict[str, set[str]] = {}
     roles: dict[str, str] = {}
     expressions: dict[str, str] = {}
@@ -140,7 +159,7 @@ def _parse_roles():
             if not isinstance(task, dict):
                 continue
             if task.get("register") and task.get("raw"):
-                registers[task["register"]] = task["raw"]
+                registers.setdefault(task["register"], set()).add(task["raw"])
             set_fact = task.get("set_fact")
             if not isinstance(set_fact, dict):
                 continue
@@ -170,7 +189,7 @@ def _commands_for(name, registers, references, _seen=None):
     commands = set()
     for referenced in references.get(name, ()):
         if referenced in registers:
-            commands.add(registers[referenced])
+            commands |= registers[referenced]
         elif referenced in references:
             commands |= _commands_for(referenced, registers, references, seen)
     return commands
@@ -275,13 +294,37 @@ def vcenter_facts():
 
 
 def satellite_facts():
-    """Collect Satellite facts from the scanner's raw facts template."""
+    """Collect Satellite facts from the scanner's raw facts template.
+
+    The template is not the whole inventory: ``host_fields()`` adds the
+    virtual host keys and ``host_subscriptions()`` adds the entitlements,
+    and every fact a successful scan returns is persisted unfiltered
+    (``scanner/satellite/api.py``). Read those from the scanner's own
+    mappings so they are documented too.
+    """
+    from scanner.satellite.six import ENTITLEMENTS, VIRTUAL_HOST_MAPPING
     from scanner.satellite.utils import raw_facts_template
 
-    return [
+    facts = [
         Fact(name=name, role="satellite", collected_by="Satellite API")
-        for name in sorted(raw_facts_template())
+        for name in raw_facts_template()
     ]
+    facts += [
+        Fact(
+            name=name,
+            role="satellite",
+            collected_by="Satellite API (subscription facet virtual host)",
+        )
+        for name in VIRTUAL_HOST_MAPPING
+    ]
+    facts.append(
+        Fact(
+            name=ENTITLEMENTS,
+            role="satellite",
+            collected_by="Satellite API (host subscriptions)",
+        )
+    )
+    return sorted(facts, key=lambda fact: fact.name)
 
 
 def _model_field_names(model):
@@ -388,6 +431,12 @@ def fingerprint_mappings():
     The fingerprinter records ``raw_fact_key`` in the metadata of every
     fingerprint fact it produces, so running each processor over a template of
     raw facts yields the full mapping without inspecting any source code.
+
+    Two kinds of mapping are not in that top-level metadata, and both are
+    collected here so the dictionary names the facts the report really has:
+    the raw date facts, which post-processing replaces with
+    ``system_creation_date``, and the entitlements, which carry their own
+    metadata because they are a list rather than a single value.
     """
     from fingerprinter.runner import FingerprintTaskRunner
     from quipucords.utils import deepget  # noqa: F401  (imported by runner)
@@ -406,6 +455,15 @@ def fingerprint_mappings():
 
         for facts in passes:
             fingerprint = process(dict(source, source_type=source_type), facts)
+            # Replaces every raw date fact with system_creation_date, exactly
+            # as the fingerprinter does before the fingerprints are reported.
+            runner._compute_system_creation_time(fingerprint)
+
+            for entitlement in fingerprint.get("entitlements") or []:
+                raw_fact_key = (entitlement.get("metadata") or {}).get("raw_fact_key")
+                if raw_fact_key:
+                    mapping.setdefault(raw_fact_key, set()).add("entitlements")
+
             for fingerprint_key, meta in fingerprint["metadata"].items():
                 raw_fact_key = meta.get("raw_fact_key")
                 if raw_fact_key:
@@ -417,31 +475,43 @@ def fingerprint_mappings():
     return mappings
 
 
+def _fact_for(by_name, raw_key):
+    """Find the declared fact a mapping key belongs to, or None.
+
+    A mapping key may be a nested path (``node__capacity__cpu``) whose
+    top-level raw fact is ``node``, so walk up the path until a declared
+    fact is found.
+    """
+    fact = by_name.get(raw_key)
+    parts = raw_key.split("__")
+    while len(parts) > 1 and fact is None:
+        parts.pop()
+        fact = by_name.get("__".join(parts))
+    return fact
+
+
 def attach_fingerprints(all_facts, mappings):
     """Attach fingerprint facts to each raw fact, in place.
 
-    A fingerprint mapping may be keyed on a nested path (``node__capacity__cpu``)
-    whose top-level raw fact is ``node``, so unmatched keys are also attached to
-    their nearest parent fact.
+    One fingerprint fact can be computed from several raw facts, which the
+    fingerprinter records as a single ``a/b`` key. Attach those to every
+    fact they name, so that neither one is left looking unmapped.
     """
     for source_type, facts in all_facts.items():
         mapping = dict(mappings.get(source_type, {}))
         by_name = {fact.name: fact for fact in facts}
 
         for raw_key, fingerprint_facts in sorted(mapping.items()):
-            fact = by_name.get(raw_key)
-            if fact is None:
-                # Walk up a nested path until a declared fact is found.
-                parts = raw_key.split("__")
-                while len(parts) > 1 and fact is None:
-                    parts.pop()
-                    fact = by_name.get("__".join(parts))
-            if fact is None:
-                continue
-            for fingerprint_fact in fingerprint_facts:
-                entry = (fingerprint_fact, "" if fact.name == raw_key else raw_key)
-                if entry not in fact.fingerprint_facts:
-                    fact.fingerprint_facts.append(entry)
+            for component in raw_key.split("/"):
+                fact = _fact_for(by_name, component)
+                if fact is None:
+                    continue
+                # Name the whole key, so a combined mapping stays legible.
+                via = "" if fact.name == raw_key else raw_key
+                for fingerprint_fact in fingerprint_facts:
+                    entry = (fingerprint_fact, via)
+                    if entry not in fact.fingerprint_facts:
+                        fact.fingerprint_facts.append(entry)
 
 
 # ---------------------------------------------------------------------------
@@ -493,7 +563,9 @@ def load_descriptions(all_facts):
     only things that can rot. The full fact list is already known, so the
     mapping is validated in both directions: a key naming a fact that does
     not exist is an error, and a public fact with no description is reported
-    as a coverage gap.
+    as a coverage gap. A gap only warns here, so that adding a fact is never
+    blocked by having to describe it in the same change; the test suite is
+    what requires the description before the fact ships.
     """
     if not DESCRIPTIONS_PATH.is_file():
         raise SystemExit(f"Error: {DESCRIPTIONS_PATH} is missing.")
@@ -588,29 +660,20 @@ def _table(facts):
     return lines
 
 
-def product_name():
-    """Return the product name this build is branded with."""
-    from django.conf import settings
-
-    return settings.QUIPUCORDS_PRODUCT_NAME
-
-
-def render_document(data, product=None):
+def render_document(data):
     """Render the structured document as Markdown.
 
     Only the fact name and its description:
     what each fact is called and what it represents.
     All other attributes are kept in the fact-dictionary.json.
     """
-    product = product or product_name()
     lines = [
-        f"# {product} Facts Data Dictionary",
+        "# Discovery Facts Data Dictionary",
         "",
         "> **Auto-generated.** Do not edit this file by hand",
         "> -- run `make generate-fact-dictionary` and commit the result.",
         "",
-        f"This document lists every raw fact {product} collects "
-        "and what each fact represents.",
+        "This document lists every raw fact collected and what each fact represents.",
         "",
     ]
 

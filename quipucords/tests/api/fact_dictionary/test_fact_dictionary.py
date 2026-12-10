@@ -1,7 +1,6 @@
 """Test the fact dictionary API view."""
 
 import pytest
-from django.conf import settings
 from rest_framework.reverse import reverse
 
 from api.fact_dictionary import view as fact_dictionary_view
@@ -34,15 +33,22 @@ class TestFactDictionary:
         assert set(response.json()) == {"sources"}
 
     def test_serves_markdown_when_requested(self, client_logged_in):
-        """Accept: text/markdown returns the rendered document."""
+        """Accept: text/markdown returns the rendered document.
+
+        The body is the bundled file, served verbatim rather than rendered
+        per request, so it is compared against that file.
+        """
         url = reverse("v2:fact-dictionary")
         response = client_logged_in.get(url, headers={"accept": "text/markdown"})
 
+        bundled = fact_dictionary_view.VARIANTS[
+            fact_dictionary_view.MARKDOWN_MEDIA_TYPE
+        ][0].read_text()
+
         assert response.status_code == 200
         assert response.headers["Content-Type"] == "text/markdown; charset=utf-8"
-        assert response.text.startswith(
-            f"# {settings.QUIPUCORDS_PRODUCT_NAME} Facts Data Dictionary"
-        )
+        assert response.text == bundled
+        assert response.text.splitlines()[0].endswith("Facts Data Dictionary")
 
     @pytest.mark.parametrize(
         "accept,suffix",

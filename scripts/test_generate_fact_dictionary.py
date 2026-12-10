@@ -70,7 +70,7 @@ class TestCommandResolution:
 
     def test_follows_register_link(self):
         """A fact is linked to the command of the register it refers to."""
-        registers = {"internal_cpu_count_cmd": "cat /proc/cpuinfo"}
+        registers = {"internal_cpu_count_cmd": {"cat /proc/cpuinfo"}}
         references = {"cpu_count": {"internal_cpu_count_cmd", "json_query"}}
         assert _commands_for("cpu_count", registers, references) == {
             "cat /proc/cpuinfo"
@@ -78,12 +78,26 @@ class TestCommandResolution:
 
     def test_follows_intermediate_facts(self):
         """Resolution walks transitively through intermediate set_fact vars."""
-        registers = {"raw_cmd": "echo hi"}
+        registers = {"raw_cmd": {"echo hi"}}
         references = {
             "internal_middle": {"raw_cmd"},
             "public_fact": {"internal_middle"},
         }
         assert _commands_for("public_fact", registers, references) == {"echo hi"}
+
+    def test_keeps_every_command_of_a_reused_register(self):
+        """Two tasks can fill one register; neither command may be dropped."""
+        registers = {"internal_lsb_release": {"lsb_release -si", ". /etc/lsb-release"}}
+        references = {"etc_release_name": {"internal_lsb_release"}}
+        assert _commands_for("etc_release_name", registers, references) == {
+            "lsb_release -si",
+            ". /etc/lsb-release",
+        }
+
+    def test_reused_register_is_parsed_from_the_roles(self):
+        """The etc_release role really does assign one register twice."""
+        registers, _, _, _ = gfd._parse_roles()
+        assert len(registers["internal_lsb_release"]) == 2
 
     def test_tolerates_reference_cycles(self):
         """A reference cycle terminates instead of recursing forever."""
@@ -92,7 +106,9 @@ class TestCommandResolution:
 
     def test_unlinked_fact_has_no_command(self):
         """A fact referring to nothing registered resolves to no command."""
-        assert _commands_for("lonely", {"other": "cmd"}, {"lonely": {"nope"}}) == set()
+        assert (
+            _commands_for("lonely", {"other": {"cmd"}}, {"lonely": {"nope"}}) == set()
+        )
 
     @pytest.mark.parametrize(
         "raw,expected",
@@ -176,6 +192,13 @@ class TestCollectFacts:
         assert "instance_details" in names["ansible"]
         assert "secured_units_current" in names["rhacs"]
 
+    def test_satellite_facts_added_outside_the_template(self):
+        """The Satellite template is not the whole collection inventory."""
+        names = {fact.name for fact in collect_facts()["satellite"]}
+        # host_fields() and host_subscriptions() add these at runtime, and a
+        # successful scan persists every fact it returns, template or not.
+        assert {"virtual_host_name", "virtual_host_uuid", "entitlements"} <= names
+
 
 class TestFingerprintMappings:
     """Tests for reading mappings out of the fingerprinter's own metadata."""
@@ -205,6 +228,27 @@ class TestFingerprintMappings:
         network = fingerprint_mappings()["network"]
         for key in ("virt_what", "subman_virt_is_guest", "hostnamectl"):
             assert network[key] == ["infrastructure_type"], key
+
+    def test_captures_satellite_alternate_branches(self):
+        """Satellite picks its key from the os name and the host name."""
+        satellite = fingerprint_mappings()["satellite"]
+        assert "is_redhat" in satellite["os_name"]
+        assert "is_redhat" in satellite["os_release"]
+        assert "infrastructure_type" in satellite["hostname"]
+
+    def test_date_facts_map_to_system_creation_date(self):
+        """Post-processing replaces every raw date with one report field."""
+        network = fingerprint_mappings()["network"]
+        for key in ("date_anaconda_log", "date_filesystem_create", "date_machine_id"):
+            assert network[key] == ["system_creation_date"], key
+        assert fingerprint_mappings()["satellite"]["registration_time"] == [
+            "system_creation_date"
+        ]
+
+    def test_entitlement_metadata_is_captured(self):
+        """Entitlements are a list, so their metadata is not top-level."""
+        assert fingerprint_mappings()["network"]["subman_consumed"] == ["entitlements"]
+        assert fingerprint_mappings()["satellite"]["entitlements"] == ["entitlements"]
 
     def test_no_literal_call_site_is_unreachable(self):
         """A conditional added later must not silently drop a fact.
@@ -250,6 +294,15 @@ class TestAttachFingerprints:
         assert facts["openshift"][0].fingerprint_facts == [
             ("cpu_count", "node__capacity__cpu")
         ]
+
+    def test_combined_key_attaches_to_every_component(self):
+        """One fingerprint fact built from two raw facts maps to both."""
+        facts = {"network": [Fact(name="date_a"), Fact(name="date_b")]}
+        attach_fingerprints(
+            facts, {"network": {"date_a/date_b": ["system_creation_date"]}}
+        )
+        for fact in facts["network"]:
+            assert fact.fingerprint_facts == [("system_creation_date", "date_a/date_b")]
 
     def test_unknown_key_is_dropped(self):
         """A mapping with no matching fact does not raise."""
@@ -313,7 +366,15 @@ class TestDescriptions:
     """Tests for the one hand-written input, docs/fact-descriptions.json."""
 
     def test_every_public_fact_is_described(self, capsys):
-        """The checked-in descriptions cover every reported fact."""
+        """The checked-in descriptions cover every reported fact.
+
+        Generating the dictionary only warns about a gap, so that adding a
+        fact is never blocked by having to write its description in the same
+        change. CI is deliberately stricter: this test is what requires the
+        description to land before the release the fact ships in. The
+        non-blocking behaviour of the generator itself is pinned separately
+        by test_missing_description_warns_without_failing.
+        """
         load_descriptions(collect_facts())
         assert "no description" not in capsys.readouterr().err
 
@@ -403,18 +464,6 @@ class TestDocument:
         # Headings use the source type names the Quipucords UI shows.
         for label in SOURCE_LABELS.values():
             assert f"## {label}" in document
-
-    def test_product_name_comes_from_settings(self, settings):
-        """Branding is a build-time setting, not a name baked into the code."""
-        settings.QUIPUCORDS_PRODUCT_NAME = "Red Hat Asset Discovery"
-        document = render_document(EMPTY_DATA)
-
-        assert document.startswith("# Red Hat Asset Discovery Facts Data Dictionary")
-        assert "every raw fact Red Hat Asset Discovery collects" in document
-
-    def test_upstream_product_name_is_quipucords(self):
-        """With nothing overridden, the document carries the upstream name."""
-        assert gfd.product_name() == "Quipucords"
 
     def test_markdown_is_rendered_from_the_structured_data(self):
         """The table reflects the JSON, so the two cannot disagree."""
