@@ -345,7 +345,7 @@ class TestDocument:
     def test_render_includes_every_source(self):
         """The rendered doc covers every source."""
         document = render_document(EMPTY_DATA)
-        # Headings use the source type names the Discovery UI shows.
+        # Headings use the source type names the Quipucords UI shows.
         for label in SOURCE_LABELS.values():
             assert f"## {label}" in document
 

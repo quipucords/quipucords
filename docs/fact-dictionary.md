@@ -13,9 +13,9 @@ This document lists every raw fact Quipucords collects and what each fact repres
 | --- | --- |
 | `azure_offer` | The Azure marketplace offer the system was launched from |
 | `cloud_provider` | The public cloud provider the system appears to run on, inferred from BIOS and DMI values |
-| `connection_host` | The host address Discovery connected to for this scan |
-| `connection_port` | The SSH port Discovery connected on |
-| `connection_timestamp` | When the host was scanned, taken from the Discovery server clock rather than the host clock |
+| `connection_host` | The host address the server connected to for this scan |
+| `connection_port` | The SSH port the server connected on |
+| `connection_timestamp` | When the host was scanned, taken from the server clock rather than the host clock |
 | `connection_uuid` | A UUID derived from the connection host address |
 | `cpu_core_count` | The count of CPU cores |
 | `cpu_core_per_socket` | The number of CPU cores per socket |

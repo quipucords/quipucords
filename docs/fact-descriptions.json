@@ -7,13 +7,13 @@
       "description": "The public cloud provider the system appears to run on, inferred from BIOS and DMI values"
     },
     "connection_host": {
-      "description": "The host address Discovery connected to for this scan"
+      "description": "The host address the server connected to for this scan"
     },
     "connection_port": {
-      "description": "The SSH port Discovery connected on"
+      "description": "The SSH port the server connected on"
     },
     "connection_timestamp": {
-      "description": "When the host was scanned, taken from the Discovery server clock rather than the host clock"
+      "description": "When the host was scanned, taken from the server clock rather than the host clock"
     },
     "connection_uuid": {
       "description": "A UUID derived from the connection host address"

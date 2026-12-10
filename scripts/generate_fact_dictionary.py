@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Helper script to generate the Discovery facts data dictionary doc.
+"""Helper script to generate the Quipucords facts data dictionary doc.
 
 Almost everything in the generated document is derived at *runtime* from
 quipucords itself, not by parsing source code:
@@ -60,10 +60,10 @@ JINJA_NAME_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 LOCALE_PREFIX_RE = re.compile(r"^export\s+LANG=C\s+LC_ALL=C(\s+TERM=dumb)?;\s*")
 # lookup('pipe', '<command>') -- runs on the Ansible controller.
 LOOKUP_PIPE_RE = re.compile(r"""lookup\(\s*['"]pipe['"]\s*,\s*['"](.+?)['"]\s*\)""")
-# Ansible's own inventory/host variables, not facts Discovery collects.
+# Ansible's own inventory/host variables, not facts Quipucords collects.
 ANSIBLE_VAR_PREFIX = "ansible_"
 
-# Section headings, matching the source type names the Discovery UI shows.
+# Section headings, matching the source type names the Quipucords UI shows.
 SOURCE_LABELS = {
     "network": "Network range",
     "satellite": "Satellite",
