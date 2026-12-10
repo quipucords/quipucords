@@ -36,13 +36,18 @@ import yaml
 REPO_ROOT = Path(__file__).resolve().parent.parent
 ROLES_GLOB = "quipucords/scanner/network/runner/roles/*/tasks/main.yml"
 
-#: The only hand-written input: fact name -> human-readable description.
-DESCRIPTIONS_PATH = REPO_ROOT / "docs" / "fact-descriptions.yaml"
+# The only hand-written input: fact name -> the attributes below.
+DESCRIPTIONS_PATH = REPO_ROOT / "docs" / "fact-descriptions.json"
 
-#: The artifacts generated from the structured data, in the order written.
+# Attributes a fact may carry in DESCRIPTIONS_PATH, and their default.
+# An object per fact rather than a bare description string, so that a new
+# attribute is added here and nowhere else.
+DESCRIBED_ATTRIBUTES = {"description": ""}
+
+# The artifacts generated from the structured data, in the order written.
 SUFFIXES = (".md", ".json")
 
-#: The one command that fixes any failure of the `compare` subcommand.
+# The one command that fixes any failure of the `compare` subcommand.
 FIX_COMMAND = "make generate-fact-dictionary"
 ERROR_TITLE = "Fact dictionary is out of date"
 
@@ -53,12 +58,12 @@ POST_PROCESS_SENTINEL = "QUIPUCORDS_FORCE_POST_PROCESS"
 
 JINJA_NAME_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 LOCALE_PREFIX_RE = re.compile(r"^export\s+LANG=C\s+LC_ALL=C(\s+TERM=dumb)?;\s*")
-#: lookup('pipe', '<command>') -- runs on the Ansible controller.
+# lookup('pipe', '<command>') -- runs on the Ansible controller.
 LOOKUP_PIPE_RE = re.compile(r"""lookup\(\s*['"]pipe['"]\s*,\s*['"](.+?)['"]\s*\)""")
-#: Ansible's own inventory/host variables, not facts Discovery collects.
+# Ansible's own inventory/host variables, not facts Discovery collects.
 ANSIBLE_VAR_PREFIX = "ansible_"
 
-#: Section headings, matching the source type names the Discovery UI shows.
+# Section headings, matching the source type names the Discovery UI shows.
 SOURCE_LABELS = {
     "network": "Network range",
     "satellite": "Satellite",
@@ -100,7 +105,7 @@ class Fact:
     name: str
     role: str = ""
     collected_by: str = ""
-    #: ``(fingerprint_fact, nested_raw_key_or_empty)`` pairs.
+    # ``(fingerprint_fact, nested_raw_key_or_empty)`` pairs.
     fingerprint_facts: list[tuple[str, str]] = field(default_factory=list)
 
     @property
@@ -444,19 +449,59 @@ def attach_fingerprints(all_facts, mappings):
 # ---------------------------------------------------------------------------
 
 
-def load_descriptions(all_facts):
-    """Read the hand-written descriptions and check them against reality.
+def _described(described, source_type, name, attribute="description"):
+    """Return one hand-written attribute of a fact, or its default."""
+    entry = (described.get(source_type) or {}).get(name) or {}
+    return entry.get(attribute, DESCRIBED_ATTRIBUTES[attribute])
 
-    Descriptions are the one thing here that cannot be derived from the code,
-    so they are the one thing that can rot. The full fact list is already
-    known, so the mapping is validated in both directions: a key naming a
-    fact that does not exist is an error, and a public fact with no
-    description is reported as a coverage gap.
+
+def _check_entries(described, all_facts):
+    """Check every entry names a real fact and carries known attributes.
+
+    :returns: ``(unknown, malformed)``, each a sorted list of descriptions of
+        what is wrong, empty when there is nothing to report.
+    """
+    unknown = []
+    malformed = []
+
+    for source_type, entries in described.items():
+        if source_type not in SOURCE_LABELS:
+            unknown.append(f"{source_type} (not a source type)")
+            continue
+        known = {fact.name for fact in all_facts[source_type]}
+        for name, entry in (entries or {}).items():
+            if name not in known:
+                unknown.append(f"{source_type}.{name}")
+            elif not isinstance(entry, dict):
+                malformed.append(f"{source_type}.{name} (not an object)")
+            else:
+                malformed += [
+                    f"{source_type}.{name}.{attribute} (not a known attribute)"
+                    for attribute in entry
+                    if attribute not in DESCRIBED_ATTRIBUTES
+                ]
+
+    return sorted(unknown), sorted(malformed)
+
+
+def load_descriptions(all_facts):
+    """Read the hand-written fact entries and check them against reality.
+
+    The file maps ``source_type -> fact name -> {attribute: value}``, where
+    the attributes are the ones in :data:`DESCRIBED_ATTRIBUTES`. These are the
+    only things here that cannot be derived from the code, so they are the
+    only things that can rot. The full fact list is already known, so the
+    mapping is validated in both directions: a key naming a fact that does
+    not exist is an error, and a public fact with no description is reported
+    as a coverage gap.
     """
     if not DESCRIPTIONS_PATH.is_file():
         raise SystemExit(f"Error: {DESCRIPTIONS_PATH} is missing.")
 
-    described = yaml.safe_load(DESCRIPTIONS_PATH.read_text()) or {}
+    try:
+        described = json.loads(DESCRIPTIONS_PATH.read_text()) or {}
+    except json.JSONDecodeError as error:
+        raise SystemExit(f"\nError: {DESCRIPTIONS_PATH} is not valid JSON: {error}\n")
     # Shown in messages; absolute when pointed outside the repo, as tests do.
     relative = (
         DESCRIPTIONS_PATH.relative_to(REPO_ROOT)
@@ -464,29 +509,28 @@ def load_descriptions(all_facts):
         else DESCRIPTIONS_PATH
     )
 
-    unknown = []
-    for source_type, entries in described.items():
-        if source_type not in SOURCE_LABELS:
-            unknown.append(f"{source_type} (not a source type)")
-            continue
-        known = {fact.name for fact in all_facts[source_type]}
-        unknown += [
-            f"{source_type}.{name}" for name in entries or {} if name not in known
-        ]
+    unknown, malformed = _check_entries(described, all_facts)
 
     if unknown:
         raise SystemExit(
             f"\nError: {relative} describes facts that do not exist:\n"
-            + "".join(f"  {entry}\n" for entry in sorted(unknown))
+            + "".join(f"  {entry}\n" for entry in unknown)
             + "Remove them, or correct the name if the fact was renamed.\n"
+        )
+
+    if malformed:
+        allowed = ", ".join(sorted(DESCRIBED_ATTRIBUTES))
+        raise SystemExit(
+            f"\nError: {relative} has malformed entries:\n"
+            + "".join(f"  {entry}\n" for entry in malformed)
+            + f"Every fact maps to an object of: {allowed}.\n"
         )
 
     missing = [
         f"{source_type}.{fact.name}"
         for source_type, facts in all_facts.items()
         for fact in facts
-        if not fact.is_internal
-        and not (described.get(source_type) or {}).get(fact.name)
+        if not fact.is_internal and not _described(described, source_type, fact.name)
     ]
     if missing:
         plural = "fact" if len(missing) == 1 else "facts"
@@ -510,10 +554,9 @@ def build_data(all_facts):
 
     sources = {}
     for source_type in SOURCE_LABELS:
-        entries = described.get(source_type) or {}
         sources[source_type] = {
             fact.name: {
-                "description": entries.get(fact.name, ""),
+                "description": _described(described, source_type, fact.name),
                 "role": fact.role,
                 "collected_by": fact.collected_by,
                 "internal": fact.is_internal,

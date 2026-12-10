@@ -255,7 +255,7 @@ class TestStructuredData:
 
 
 class TestDescriptions:
-    """Tests for the one hand-written input, docs/fact-descriptions.yaml."""
+    """Tests for the one hand-written input, docs/fact-descriptions.json."""
 
     def test_every_public_fact_is_described(self, capsys):
         """The checked-in descriptions cover every reported fact."""
@@ -264,8 +264,8 @@ class TestDescriptions:
 
     def test_describing_a_nonexistent_fact_is_an_error(self, tmp_path, monkeypatch):
         """A stale key is a rename nobody propagated; fail rather than ignore."""
-        path = tmp_path / "fact-descriptions.yaml"
-        path.write_text("network:\n  no_such_fact: nope\n")
+        path = tmp_path / "fact-descriptions.json"
+        path.write_text('{"network": {"no_such_fact": {"description": "nope"}}}')
         monkeypatch.setattr(gfd, "DESCRIPTIONS_PATH", path)
 
         with pytest.raises(SystemExit) as exc_info:
@@ -274,8 +274,8 @@ class TestDescriptions:
 
     def test_unknown_source_type_is_an_error(self, tmp_path, monkeypatch):
         """A key that is not a source type at all is also caught."""
-        path = tmp_path / "fact-descriptions.yaml"
-        path.write_text("nosuchsource:\n  a_fact: nope\n")
+        path = tmp_path / "fact-descriptions.json"
+        path.write_text('{"nosuchsource": {"a_fact": {"description": "nope"}}}')
         monkeypatch.setattr(gfd, "DESCRIPTIONS_PATH", path)
 
         with pytest.raises(SystemExit) as exc_info:
@@ -286,8 +286,8 @@ class TestDescriptions:
         self, tmp_path, monkeypatch, capsys
     ):
         """Coverage gaps are reported but must not block the build."""
-        path = tmp_path / "fact-descriptions.yaml"
-        path.write_text("network: {}\n")
+        path = tmp_path / "fact-descriptions.json"
+        path.write_text('{"network": {}}')
         monkeypatch.setattr(gfd, "DESCRIPTIONS_PATH", path)
 
         load_descriptions(collect_facts())
@@ -295,18 +295,48 @@ class TestDescriptions:
 
     def test_missing_file_is_an_error(self, tmp_path, monkeypatch):
         """The descriptions file is required input, not optional."""
-        monkeypatch.setattr(gfd, "DESCRIPTIONS_PATH", tmp_path / "absent.yaml")
+        monkeypatch.setattr(gfd, "DESCRIPTIONS_PATH", tmp_path / "absent.json")
         with pytest.raises(SystemExit):
             load_descriptions(collect_facts())
 
     def test_internal_facts_need_no_description(self, tmp_path, monkeypatch, capsys):
         """Intermediate values are not reported, so they are not expected."""
-        path = tmp_path / "fact-descriptions.yaml"
-        path.write_text("network: {}\n")
+        path = tmp_path / "fact-descriptions.json"
+        path.write_text('{"network": {}}')
         monkeypatch.setattr(gfd, "DESCRIPTIONS_PATH", path)
 
         load_descriptions(collect_facts())
         assert "internal_have_dmidecode" not in capsys.readouterr().err
+
+    def test_unparseable_file_is_an_error(self, tmp_path, monkeypatch):
+        """A hand-edited file with a stray comma must not fail obscurely."""
+        path = tmp_path / "fact-descriptions.json"
+        path.write_text('{"network": {},}')
+        monkeypatch.setattr(gfd, "DESCRIPTIONS_PATH", path)
+
+        with pytest.raises(SystemExit) as exc_info:
+            load_descriptions(collect_facts())
+        assert "not valid JSON" in str(exc_info.value)
+
+    def test_a_bare_string_entry_is_an_error(self, tmp_path, monkeypatch):
+        """Every fact maps to an object, never to the description alone."""
+        path = tmp_path / "fact-descriptions.json"
+        path.write_text('{"network": {"cpu_count": "a bare description"}}')
+        monkeypatch.setattr(gfd, "DESCRIPTIONS_PATH", path)
+
+        with pytest.raises(SystemExit) as exc_info:
+            load_descriptions(collect_facts())
+        assert "network.cpu_count (not an object)" in str(exc_info.value)
+
+    def test_an_unknown_attribute_is_an_error(self, tmp_path, monkeypatch):
+        """A misspelled attribute would otherwise be silently dropped."""
+        path = tmp_path / "fact-descriptions.json"
+        path.write_text('{"network": {"cpu_count": {"descriptionn": "x"}}}')
+        monkeypatch.setattr(gfd, "DESCRIPTIONS_PATH", path)
+
+        with pytest.raises(SystemExit) as exc_info:
+            load_descriptions(collect_facts())
+        assert "network.cpu_count.descriptionn" in str(exc_info.value)
 
 
 class TestDocument:
