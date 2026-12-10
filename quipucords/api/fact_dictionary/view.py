@@ -15,7 +15,7 @@ DOCS_DIR: Path = settings.BASE_DIR.parent / "docs"
 JSON_MEDIA_TYPE = "application/json"
 MARKDOWN_MEDIA_TYPE = "text/markdown"
 
-#: Media type -> (file, response content type).
+# Media type -> (file, response content type).
 VARIANTS = {
     JSON_MEDIA_TYPE: (
         DOCS_DIR / "fact-dictionary.json",
@@ -27,7 +27,7 @@ VARIANTS = {
     ),
 }
 
-#: The API serves JSON by default, the client can optionally ask for Markdown.
+# The API serves JSON by default, the client can optionally ask for Markdown.
 DEFAULT_MEDIA_TYPE = JSON_MEDIA_TYPE
 
 MISSING_MESSAGE = (
