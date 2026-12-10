@@ -1,5 +1,6 @@
 """Tests for the fact dictionary generator script."""
 
+import ast
 import json
 
 import pytest
@@ -33,6 +34,35 @@ ALL_SOURCE_TYPES = (
     "ansible",
     "rhacs",
 )
+
+RUNNER_PATH = gfd.REPO_ROOT / "quipucords" / "fingerprinter" / "runner.py"
+
+# A static scan finds fewer keys than running the fingerprinter does, which is
+# why the generator does not use one: keys built at runtime and keys held in a
+# variable are invisible to it. It is still enough to notice a call site the
+# runtime pass never reaches, which is all the guard below needs.
+MIN_LITERAL_CALL_SITES = 40
+
+
+def _literal_raw_fact_keys():
+    """Return every raw fact key passed to the fingerprinter as a literal."""
+    keys = set()
+    for node in ast.walk(ast.parse(RUNNER_PATH.read_text())):
+        if not (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr == "_add_fact_to_fingerprint"
+        ):
+            continue
+        if len(node.args) >= 2:
+            key = node.args[1]
+        else:
+            key = next(
+                (kw.value for kw in node.keywords if kw.arg == "raw_fact_key"), None
+            )
+        if isinstance(key, ast.Constant):
+            keys.add(key.value)
+    return keys
 
 
 class TestCommandResolution:
@@ -175,6 +205,31 @@ class TestFingerprintMappings:
         network = fingerprint_mappings()["network"]
         for key in ("virt_what", "subman_virt_is_guest", "hostnamectl"):
             assert network[key] == ["infrastructure_type"], key
+
+    def test_no_literal_call_site_is_unreachable(self):
+        """A conditional added later must not silently drop a fact.
+
+        The branch seeds are hand-maintained, so a new ``if fact.get(...)``
+        in the fingerprinter would leave its key out of the dictionary with
+        every other check still green. Cross-check the runtime mappings
+        against the call sites a static scan can see.
+        """
+        keys = _literal_raw_fact_keys()
+        # Without this the test passes vacuously if the method is renamed
+        # or raw_fact_key stops being the second argument.
+        assert len(keys) > MIN_LITERAL_CALL_SITES, (
+            f"only {len(keys)} call sites found in {RUNNER_PATH.name}; "
+            "the scan in _literal_raw_fact_keys() is out of date"
+        )
+
+        mappings = fingerprint_mappings()
+        mapped = {key for source in mappings.values() for key in source}
+
+        assert not keys - mapped, (
+            "the fingerprinter records these raw fact keys but no generated "
+            f"mapping reaches them: {sorted(keys - mapped)}. A new conditional "
+            "branch likely needs a FINGERPRINT_BRANCH_SEEDS entry."
+        )
 
 
 class TestAttachFingerprints:
