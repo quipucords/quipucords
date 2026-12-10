@@ -18,21 +18,21 @@
         }
       },
       "connection_host": {
-        "description": "The host address Discovery connected to for this scan",
+        "description": "The host address the server connected to for this scan",
         "role": "connection",
         "collected_by": "Ansible inventory variable `ansible_host`",
         "internal": false,
         "fingerprint_facts": {}
       },
       "connection_port": {
-        "description": "The SSH port Discovery connected on",
+        "description": "The SSH port the server connected on",
         "role": "connection",
         "collected_by": "Ansible inventory variable `ansible_ssh_port`",
         "internal": false,
         "fingerprint_facts": {}
       },
       "connection_timestamp": {
-        "description": "When the host was scanned, taken from the Discovery server clock rather than the host clock",
+        "description": "When the host was scanned, taken from the server clock rather than the host clock",
         "role": "connection",
         "collected_by": "`date +%Y%m%d%H%M%S` _(run on the Ansible controller)_",
         "internal": false,
