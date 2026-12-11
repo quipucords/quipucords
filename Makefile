@@ -80,6 +80,8 @@ help:
 	@echo "  serve-swagger                 to run the openapi/swagger ui for quipucords"
 	@echo "  build-container               to build the container image for quipucords"
 	@echo "  check-db-migrations-needed    to check if new migration files are required"
+	@echo "  generate-fact-dictionary      to regenerate docs/fact-dictionary.{md,json}"
+	@echo "  test-fact-dictionary          to check docs/fact-dictionary.{md,json} are up to date"
 	@echo "  update-lockfiles		       update all 'lockfiles'"
 	@echo "  bump-version                  to bump the project version (VERSION=x.y.z or SEGMENT=major|minor|patch)"
 
@@ -257,6 +259,14 @@ generate-sudo-list:
 .PHONY: test-sudo-list
 test-sudo-list:
 	@$(PYTHON) scripts/generate_sudo_list.py compare "docs/sudo_cmd_list.txt" || exit 1
+
+.PHONY: generate-fact-dictionary
+generate-fact-dictionary:
+	@$(PYTHON) scripts/generate_fact_dictionary.py docs "docs/fact-dictionary.md"
+
+.PHONY: test-fact-dictionary
+test-fact-dictionary:
+	@$(PYTHON) scripts/generate_fact_dictionary.py compare "docs/fact-dictionary.md" || exit 1
 
 # prepare rpm-lockfile-prototype tool to lock our rpms
 .PHONY: setup-rpm-lockfile

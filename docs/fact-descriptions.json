@@ -1,0 +1,611 @@
+{
+  "network": {
+    "azure_offer": {
+      "description": "The Azure marketplace offer the system was launched from"
+    },
+    "cloud_provider": {
+      "description": "The public cloud provider the system appears to run on, inferred from BIOS and DMI values"
+    },
+    "connection_host": {
+      "description": "The host address the server connected to for this scan"
+    },
+    "connection_port": {
+      "description": "The SSH port the server connected on"
+    },
+    "connection_timestamp": {
+      "description": "When the host was scanned, taken from the server clock rather than the host clock"
+    },
+    "connection_uuid": {
+      "description": "A UUID derived from the connection host address"
+    },
+    "cpu_core_count": {
+      "description": "The count of CPU cores"
+    },
+    "cpu_core_per_socket": {
+      "description": "The number of CPU cores per socket"
+    },
+    "cpu_count": {
+      "description": "The number of logical processors"
+    },
+    "cpu_hyperthreading": {
+      "description": "Whether hyperthreading appears enabled, inferred by comparing cores to siblings"
+    },
+    "cpu_model_name": {
+      "description": "The CPU model name"
+    },
+    "cpu_model_ver": {
+      "description": "The CPU model version"
+    },
+    "cpu_siblings": {
+      "description": "The number of hardware threads reported per processor"
+    },
+    "cpu_socket_count": {
+      "description": "The number of physical CPU sockets"
+    },
+    "cpu_vendor_id": {
+      "description": "The CPU vendor identifier"
+    },
+    "date_anaconda_log": {
+      "description": "The modification date of the Anaconda kickstart file, used to estimate when the system was installed"
+    },
+    "date_filesystem_create": {
+      "description": "The creation date of the root filesystem"
+    },
+    "date_machine_id": {
+      "description": "The modification date of /etc/machine-id"
+    },
+    "dmi_bios_vendor": {
+      "description": "The BIOS vendor reported by DMI"
+    },
+    "dmi_bios_version": {
+      "description": "The BIOS version reported by DMI"
+    },
+    "dmi_chassis_asset_tag": {
+      "description": "The chassis asset tag from DMI, used to identify some cloud providers"
+    },
+    "dmi_system_manufacturer": {
+      "description": "The system manufacturer reported by DMI"
+    },
+    "dmi_system_product_name": {
+      "description": "The system product name from DMI, used to identify some cloud providers"
+    },
+    "dmi_system_uuid": {
+      "description": "The system UUID reported by DMI"
+    },
+    "eap5_home_candidates": {
+      "description": "Candidate JBoss EAP 5 installation directories"
+    },
+    "eap5_home_ls_jboss_as": {
+      "description": "Contents of the jboss-as directory in each JBoss EAP 5 candidate home"
+    },
+    "eap5_home_readme_html": {
+      "description": "The readme.html file in each JBoss EAP 5 candidate home, used for version detection"
+    },
+    "eap5_home_run_jar_manifest": {
+      "description": "The manifest of run.jar in each JBoss EAP 5 candidate home"
+    },
+    "eap5_home_run_jar_version": {
+      "description": "The version reported by run.jar in each JBoss EAP 5 candidate home"
+    },
+    "eap5_home_version_txt": {
+      "description": "The version.txt file in each JBoss EAP 5 candidate home"
+    },
+    "eap_home_bin": {
+      "description": "Contents of the bin directory in each JBoss EAP candidate home"
+    },
+    "eap_home_candidates": {
+      "description": "Candidate JBoss EAP installation directories"
+    },
+    "eap_home_jboss_modules_manifest": {
+      "description": "The manifest of jboss-modules.jar in each JBoss EAP candidate home"
+    },
+    "eap_home_jboss_modules_version": {
+      "description": "The version reported by jboss-modules.jar in each JBoss EAP candidate home"
+    },
+    "eap_home_layers": {
+      "description": "The module layers present in each JBoss EAP candidate home"
+    },
+    "eap_home_layers_conf": {
+      "description": "The modules/layers.conf file in each JBoss EAP candidate home"
+    },
+    "eap_home_ls": {
+      "description": "Directory listing of each JBoss EAP candidate home"
+    },
+    "eap_home_readme_txt": {
+      "description": "The README.txt file in each JBoss EAP candidate home"
+    },
+    "eap_home_version_txt": {
+      "description": "The version.txt file in each JBoss EAP candidate home"
+    },
+    "etc_machine_id": {
+      "description": "The contents of /etc/machine-id, which uniquely identifies the installation"
+    },
+    "etc_release_name": {
+      "description": "The operating system name from the release file"
+    },
+    "etc_release_release": {
+      "description": "The full release string from the operating system release file"
+    },
+    "etc_release_version": {
+      "description": "The operating system version from the release file"
+    },
+    "fuse_activemq_version": {
+      "description": "Red Hat Fuse ActiveMQ version found on disk"
+    },
+    "fuse_camel_version": {
+      "description": "Red Hat Fuse Camel version found on disk"
+    },
+    "fuse_cxf_version": {
+      "description": "Red Hat Fuse CXF version found on disk"
+    },
+    "host_done": {
+      "description": "Marker set once every scan role has finished for the host"
+    },
+    "hostnamectl": {
+      "description": "The output of hostnamectl status, including chassis type and operating system"
+    },
+    "ifconfig_ip_addresses": {
+      "description": "IP addresses reported by ifconfig"
+    },
+    "ifconfig_mac_addresses": {
+      "description": "MAC addresses reported by ifconfig"
+    },
+    "insights_client_id": {
+      "description": "The Red Hat Insights client identifier registered on the system"
+    },
+    "installed_products": {
+      "description": "Red Hat products installed, read from the product certificates under /etc/pki"
+    },
+    "ip_address_show_ipv4": {
+      "description": "IPv4 addresses reported by the ip command"
+    },
+    "ip_address_show_ipv6": {
+      "description": "IPv6 addresses reported by the ip command"
+    },
+    "ip_address_show_mac": {
+      "description": "MAC addresses reported by the ip command"
+    },
+    "jboss_activemq_ver": {
+      "description": "ActiveMQ versions found in Red Hat JAR files on disk"
+    },
+    "jboss_camel_ver": {
+      "description": "Camel versions found in Red Hat JAR files on disk"
+    },
+    "jboss_cxf_ver": {
+      "description": "CXF versions found in Red Hat JAR files on disk"
+    },
+    "jboss_eap_chkconfig": {
+      "description": "chkconfig output, searched for JBoss EAP services"
+    },
+    "jboss_eap_common_files": {
+      "description": "Which of the common JBoss EAP installation paths exist"
+    },
+    "jboss_eap_find_jboss_modules_jar": {
+      "description": "Directories containing jboss-modules.jar, located with find"
+    },
+    "jboss_eap_id_jboss": {
+      "description": "Whether a jboss user account exists on the system"
+    },
+    "jboss_eap_jar_ver": {
+      "description": "JBoss EAP versions read from jboss-modules.jar files"
+    },
+    "jboss_eap_locate_jboss_modules_jar": {
+      "description": "Directories containing jboss-modules.jar, located with locate"
+    },
+    "jboss_eap_packages": {
+      "description": "Installed RPM packages that belong to JBoss EAP"
+    },
+    "jboss_eap_run_jar_ver": {
+      "description": "JBoss EAP versions read from run.jar files"
+    },
+    "jboss_eap_running_paths": {
+      "description": "Installation paths of currently running JBoss EAP processes"
+    },
+    "jboss_eap_systemctl_unit_files": {
+      "description": "systemd unit files, searched for JBoss EAP services"
+    },
+    "jboss_fuse_activemq_ver": {
+      "description": "Red Hat Fuse ActiveMQ versions located on disk"
+    },
+    "jboss_fuse_camel_ver": {
+      "description": "Red Hat Fuse Camel versions located on disk"
+    },
+    "jboss_fuse_chkconfig": {
+      "description": "chkconfig output, searched for Red Hat Fuse services"
+    },
+    "jboss_fuse_cxf_ver": {
+      "description": "Red Hat Fuse CXF versions located on disk"
+    },
+    "jboss_fuse_on_eap_activemq_ver": {
+      "description": "ActiveMQ version in a Red Hat Fuse on JBoss EAP installation"
+    },
+    "jboss_fuse_on_eap_camel_ver": {
+      "description": "Camel version in a Red Hat Fuse on JBoss EAP installation"
+    },
+    "jboss_fuse_on_eap_cxf_ver": {
+      "description": "CXF version in a Red Hat Fuse on JBoss EAP installation"
+    },
+    "jboss_fuse_on_karaf_activemq_ver": {
+      "description": "ActiveMQ version in a Red Hat Fuse on Apache Karaf installation"
+    },
+    "jboss_fuse_on_karaf_camel_ver": {
+      "description": "Camel version in a Red Hat Fuse on Apache Karaf installation"
+    },
+    "jboss_fuse_on_karaf_cxf_ver": {
+      "description": "CXF version in a Red Hat Fuse on Apache Karaf installation"
+    },
+    "jboss_fuse_systemctl_unit_files": {
+      "description": "systemd unit files, searched for Red Hat Fuse services"
+    },
+    "jboss_processes": {
+      "description": "Running Java processes that appear to be JBoss"
+    },
+    "jws_has_cert": {
+      "description": "Whether the JBoss Web Server product certificate is present"
+    },
+    "jws_has_eula_txt_file": {
+      "description": "Whether the JBoss Web Server licence file is present in the installation directory"
+    },
+    "jws_home": {
+      "description": "The JBoss Web Server installation directory"
+    },
+    "jws_home_candidates": {
+      "description": "Candidate JBoss Web Server installation directories"
+    },
+    "jws_installed_with_rpm": {
+      "description": "Whether JBoss Web Server was installed from RPM packages"
+    },
+    "jws_version": {
+      "description": "The JBoss Web Server version, taken from its bundled Apache Tomcat"
+    },
+    "karaf_find_karaf_jar": {
+      "description": "Directories containing karaf.jar, located with find"
+    },
+    "karaf_home_bin_fuse": {
+      "description": "Whether bin/fuse exists in each Karaf home, indicating Red Hat Fuse"
+    },
+    "karaf_home_system_org_jboss": {
+      "description": "Whether system/org/jboss exists in each Karaf home"
+    },
+    "karaf_homes": {
+      "description": "Apache Karaf installation directories"
+    },
+    "karaf_locate_karaf_jar": {
+      "description": "Directories containing karaf.jar, located with locate"
+    },
+    "karaf_running_processes": {
+      "description": "Karaf installation paths of currently running processes"
+    },
+    "redhat_packages_certs": {
+      "description": "Red Hat product certificates present under /etc/pki"
+    },
+    "redhat_packages_gpg_is_redhat": {
+      "description": "Whether any installed package is signed by Red Hat"
+    },
+    "redhat_packages_gpg_last_built": {
+      "description": "Build time of the most recently built Red Hat signed package"
+    },
+    "redhat_packages_gpg_last_installed": {
+      "description": "Install time of the most recently installed Red Hat signed package"
+    },
+    "redhat_packages_gpg_num_installed_packages": {
+      "description": "The total number of installed RPM packages"
+    },
+    "redhat_packages_gpg_num_rh_packages": {
+      "description": "The number of installed packages signed by Red Hat"
+    },
+    "redhat_release_name": {
+      "description": "The name of the package providing redhat-release"
+    },
+    "redhat_release_release": {
+      "description": "The release of the package providing redhat-release"
+    },
+    "redhat_release_version": {
+      "description": "The version of the package providing redhat-release"
+    },
+    "rhel_version": {
+      "description": "The RHEL version identified from the installed product certificate"
+    },
+    "subman": {
+      "description": "The number of subscription-manager fact files present"
+    },
+    "subman_consumed": {
+      "description": "Subscriptions the system has consumed, by SKU and name"
+    },
+    "subman_cpu_core_per_socket": {
+      "description": "Cores per socket as reported by subscription-manager"
+    },
+    "subman_cpu_cpu": {
+      "description": "Logical processor count as reported by subscription-manager"
+    },
+    "subman_cpu_cpu_socket": {
+      "description": "Socket count as reported by subscription-manager"
+    },
+    "subman_overall_status": {
+      "description": "The overall subscription compliance status"
+    },
+    "subman_virt_host_type": {
+      "description": "The virtualization host type reported by subscription-manager"
+    },
+    "subman_virt_is_guest": {
+      "description": "Whether subscription-manager considers the system a virtual guest"
+    },
+    "subman_virt_uuid": {
+      "description": "The virtual machine UUID reported by subscription-manager"
+    },
+    "subscription_manager_id": {
+      "description": "The system identity UUID registered with subscription-manager"
+    },
+    "system_memory_bytes": {
+      "description": "Total system memory in bytes"
+    },
+    "system_purpose_json": {
+      "description": "The system purpose settings declared for the system"
+    },
+    "system_user_count": {
+      "description": "The number of user accounts on the system"
+    },
+    "uname_all": {
+      "description": "The full output of uname -a"
+    },
+    "uname_hostname": {
+      "description": "The system hostname"
+    },
+    "uname_machine": {
+      "description": "The hardware architecture"
+    },
+    "user_has_sudo": {
+      "description": "Whether the scan credential has sudo privileges on the host"
+    },
+    "virt_num_guests": {
+      "description": "The number of libvirt guests defined on the host"
+    },
+    "virt_num_running_guests": {
+      "description": "The number of libvirt guests currently running"
+    },
+    "virt_type": {
+      "description": "The virtualization technology the system runs under"
+    },
+    "virt_virt": {
+      "description": "Whether the system is a virtual guest or a virtualization host"
+    },
+    "virt_what": {
+      "description": "The raw output of virt-what"
+    },
+    "yum_enabled_repolist": {
+      "description": "The yum repositories enabled on the system"
+    }
+  },
+  "satellite": {
+    "architecture": {
+      "description": "The hardware architecture reported by Satellite"
+    },
+    "cores": {
+      "description": "The number of CPU cores reported by Satellite"
+    },
+    "entitlements": {
+      "description": "The subscriptions the host consumes, each with its name, amount and validity dates"
+    },
+    "errata_out_of_date": {
+      "description": "The count of errata the host is missing"
+    },
+    "hostname": {
+      "description": "The host name recorded in Satellite"
+    },
+    "ip_addresses": {
+      "description": "IP addresses recorded for the host in Satellite"
+    },
+    "is_virtualized": {
+      "description": "Whether Satellite considers the host virtualized"
+    },
+    "katello_agent_installed": {
+      "description": "Whether the Katello agent is installed on the host"
+    },
+    "kernel_version": {
+      "description": "The running kernel version reported by Satellite"
+    },
+    "last_checkin_time": {
+      "description": "When the host last checked in with Satellite"
+    },
+    "location": {
+      "description": "The Satellite location the host belongs to"
+    },
+    "mac_addresses": {
+      "description": "MAC addresses recorded for the host in Satellite"
+    },
+    "num_sockets": {
+      "description": "The number of CPU sockets reported by Satellite"
+    },
+    "os_name": {
+      "description": "The operating system name reported by Satellite"
+    },
+    "os_release": {
+      "description": "The operating system release reported by Satellite"
+    },
+    "os_version": {
+      "description": "The operating system version reported by Satellite"
+    },
+    "packages_out_of_date": {
+      "description": "The count of packages the host could upgrade"
+    },
+    "registration_time": {
+      "description": "When the host was registered with Satellite"
+    },
+    "uuid": {
+      "description": "The unique identifier Satellite holds for the host"
+    },
+    "virt_type": {
+      "description": "The virtualization type reported by Satellite"
+    },
+    "virtual_host_name": {
+      "description": "The name of the hypervisor hosting this system, when Satellite reports one"
+    },
+    "virtual_host_uuid": {
+      "description": "The unique identifier of the hypervisor hosting this system, when Satellite reports one"
+    }
+  },
+  "vcenter": {
+    "vm.cluster": {
+      "description": "The cluster containing the virtual machine"
+    },
+    "vm.cpu_count": {
+      "description": "Virtual CPUs allocated to the virtual machine"
+    },
+    "vm.datacenter": {
+      "description": "The datacenter containing the virtual machine"
+    },
+    "vm.dns_name": {
+      "description": "The DNS name reported by VMware Tools in the guest"
+    },
+    "vm.host.cpu_cores": {
+      "description": "CPU cores on the ESXi host running the virtual machine"
+    },
+    "vm.host.cpu_count": {
+      "description": "CPU sockets on the ESXi host running the virtual machine"
+    },
+    "vm.host.cpu_threads": {
+      "description": "CPU threads on the ESXi host running the virtual machine"
+    },
+    "vm.host.name": {
+      "description": "The name of the ESXi host running the virtual machine"
+    },
+    "vm.host.uuid": {
+      "description": "The unique identifier of the ESXi host running the virtual machine"
+    },
+    "vm.ip_addresses": {
+      "description": "IP addresses reported for the virtual machine"
+    },
+    "vm.is_template": {
+      "description": "Whether the virtual machine is a template rather than a running guest"
+    },
+    "vm.last_check_in": {
+      "description": "The time of the scan, recorded only when the virtual machine is powered on"
+    },
+    "vm.mac_addresses": {
+      "description": "MAC addresses of the virtual machine network adapters"
+    },
+    "vm.memory_size": {
+      "description": "Memory allocated to the virtual machine"
+    },
+    "vm.name": {
+      "description": "The virtual machine name as shown in vCenter"
+    },
+    "vm.os": {
+      "description": "The guest operating system reported for the virtual machine"
+    },
+    "vm.state": {
+      "description": "The power state of the virtual machine"
+    },
+    "vm.uuid": {
+      "description": "The unique identifier of the virtual machine"
+    },
+    "host.cluster": {
+      "description": "The cluster containing the ESXi host"
+    },
+    "host.cpu_cores": {
+      "description": "CPU cores on the ESXi host"
+    },
+    "host.cpu_count": {
+      "description": "CPU sockets on the ESXi host"
+    },
+    "host.cpu_threads": {
+      "description": "CPU threads on the ESXi host"
+    },
+    "host.datacenter": {
+      "description": "The datacenter containing the ESXi host"
+    },
+    "host.name": {
+      "description": "The ESXi host name"
+    },
+    "host.uuid": {
+      "description": "The unique identifier of the ESXi host"
+    },
+    "cluster.datacenter": {
+      "description": "The datacenter containing the cluster"
+    },
+    "cluster.name": {
+      "description": "The cluster name as shown in vCenter"
+    }
+  },
+  "openshift": {
+    "cluster__uuid": {
+      "description": "The unique identifier of the OpenShift cluster"
+    },
+    "cluster__version": {
+      "description": "The OpenShift version the cluster is running"
+    },
+    "node__addresses": {
+      "description": "Network addresses reported for the node"
+    },
+    "node__allocatable": {
+      "description": "Resources on the node available for scheduling workloads"
+    },
+    "node__architecture": {
+      "description": "The hardware architecture of the node"
+    },
+    "node__capacity": {
+      "description": "The total CPU, memory and pod capacity of the node"
+    },
+    "node__cluster_uuid": {
+      "description": "The identifier of the cluster the node belongs to"
+    },
+    "node__creation_timestamp": {
+      "description": "When the node was added to the cluster"
+    },
+    "node__kernel_version": {
+      "description": "The kernel version running on the node"
+    },
+    "node__labels": {
+      "description": "Labels applied to the node, used to infer its role"
+    },
+    "node__machine_id": {
+      "description": "The machine identifier of the node"
+    },
+    "node__name": {
+      "description": "The node name within the cluster"
+    },
+    "node__operating_system": {
+      "description": "The operating system running on the node"
+    },
+    "node__taints": {
+      "description": "Scheduling taints applied to the node"
+    },
+    "node__unschedulable": {
+      "description": "Whether the node is marked unschedulable"
+    },
+    "workloads": {
+      "description": "Workloads running in the cluster, collected when the feature is enabled"
+    },
+    "operators": {
+      "description": "Operators installed in the cluster"
+    },
+    "rhacm_metrics": {
+      "description": "Red Hat Advanced Cluster Management metrics reported by the cluster"
+    },
+    "node_metrics": {
+      "description": "Node CPU and hyperthreading metrics queried from cluster Prometheus"
+    }
+  },
+  "ansible": {
+    "comparison": {
+      "description": "A comparison of the hosts in the controller inventory against the hosts that have run automation"
+    },
+    "hosts": {
+      "description": "Hosts in the Ansible Controller inventory"
+    },
+    "instance_details": {
+      "description": "Version and identity details of the Ansible Controller instance"
+    },
+    "jobs": {
+      "description": "Job IDs and the unique hosts that have run automation; the job IDs are empty when the hosts come from host metrics"
+    }
+  },
+  "rhacs": {
+    "secured_units_current": {
+      "description": "The number of units RHACS is currently securing"
+    },
+    "secured_units_max": {
+      "description": "The highest number of units RHACS has secured"
+    }
+  }
+}

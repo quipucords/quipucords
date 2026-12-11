@@ -1,0 +1,114 @@
+"""Test the fact dictionary API view."""
+
+import pytest
+from rest_framework.reverse import reverse
+
+from api.fact_dictionary import view as fact_dictionary_view
+
+pytestmark = pytest.mark.django_db
+
+
+def test_serves_the_bundled_document(client_logged_in):
+    """The endpoint returns the fact dictionary shipped with this build."""
+    url = reverse("v2:fact-dictionary")
+    response = client_logged_in.get(url)
+
+    assert response.status_code == 200
+    assert response.headers["Content-Type"] == "application/json"
+
+    payload = response.json()
+    assert payload["sources"]["network"]["cpu_count"]["role"] == "cpu"
+
+
+@pytest.mark.parametrize("accept", ["*/*", "application/json", "text/html", ""])
+def test_defaults_to_json(client_logged_in, accept):
+    """Anything that is not an explicit Markdown request gets JSON."""
+    url = reverse("v2:fact-dictionary")
+    headers = {"accept": accept} if accept else {}
+    response = client_logged_in.get(url, headers=headers)
+
+    assert response.status_code == 200
+    assert response.headers["Content-Type"] == "application/json"
+    assert set(response.json()) == {"sources"}
+
+
+def test_serves_markdown_when_requested(client_logged_in):
+    """Accept: text/markdown returns the rendered document.
+
+    The body is the bundled file, served verbatim rather than rendered
+    per request, so it is compared against that file.
+    """
+    url = reverse("v2:fact-dictionary")
+    response = client_logged_in.get(url, headers={"accept": "text/markdown"})
+
+    bundled = fact_dictionary_view.VARIANTS[fact_dictionary_view.MARKDOWN_MEDIA_TYPE][
+        0
+    ].read_text()
+
+    assert response.status_code == 200
+    assert response.headers["Content-Type"] == "text/markdown; charset=utf-8"
+    assert response.text == bundled
+    assert response.text.splitlines()[0].endswith("Facts Data Dictionary")
+
+
+@pytest.mark.parametrize(
+    "accept,suffix",
+    [("application/json", ".json"), ("text/markdown", ".md")],
+)
+def test_filename_matches_the_variant(client_logged_in, accept, suffix):
+    """The download filename reflects the format actually served."""
+    url = reverse("v2:fact-dictionary")
+    response = client_logged_in.get(url, headers={"accept": accept})
+
+    expected = f'filename="fact-dictionary{suffix}"'
+    assert expected in response.headers["Content-Disposition"]
+
+
+@pytest.mark.parametrize(
+    "accept,suffix",
+    [("application/json", ".json"), ("text/markdown", ".md")],
+)
+def test_served_bytes_match_the_checked_in_file(client_logged_in, accept, suffix):
+    """What the API serves is byte-identical to the file at the tag."""
+    url = reverse("v2:fact-dictionary")
+    response = client_logged_in.get(url, headers={"accept": accept})
+    on_disk = (fact_dictionary_view.DOCS_DIR / f"fact-dictionary{suffix}").read_text()
+    assert response.text == on_disk
+
+
+def test_requires_authentication(client_logged_out):
+    """The endpoint is not public."""
+    url = reverse("v2:fact-dictionary")
+    response = client_logged_out.get(url)
+    assert response.status_code in (401, 403)
+
+
+@pytest.mark.parametrize(
+    "accept,media_type",
+    [
+        ("text/markdown", fact_dictionary_view.MARKDOWN_MEDIA_TYPE),
+        ("application/json", fact_dictionary_view.JSON_MEDIA_TYPE),
+    ],
+)
+def test_missing_document_returns_404(
+    client_logged_in, mocker, tmp_path, accept, media_type
+):
+    """A build without a bundled document reports 404, not a crash."""
+    variants = dict(fact_dictionary_view.VARIANTS)
+    variants[media_type] = (tmp_path / "absent", variants[media_type][1])
+    mocker.patch.object(fact_dictionary_view, "VARIANTS", variants)
+
+    url = reverse("v2:fact-dictionary")
+    response = client_logged_in.get(url, headers={"accept": accept})
+    assert response.status_code == 404
+    # The 404 has to tell a developer running from source how to fix it,
+    # whichever format they asked for.
+    assert "make generate-fact-dictionary" in response.content.decode()
+
+
+@pytest.mark.parametrize("method", ["post", "put", "patch", "delete"])
+def test_read_only(client_logged_in, method):
+    """Only GET is allowed."""
+    url = reverse("v2:fact-dictionary")
+    response = getattr(client_logged_in, method)(url)
+    assert response.status_code == 405

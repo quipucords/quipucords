@@ -1,0 +1,1788 @@
+{
+  "sources": {
+    "network": {
+      "azure_offer": {
+        "description": "The Azure marketplace offer the system was launched from",
+        "role": "subman",
+        "collected_by": "`subscription-manager facts --list 2>/dev/null | grep '^azure_offer:' | sed -n -e 's/^azure_offer:\\s*//p'`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "cloud_provider": {
+        "description": "The public cloud provider the system appears to run on, inferred from BIOS and DMI values",
+        "role": "cloud_provider",
+        "collected_by": "post-processed by `cloud_provider.ProcessCloudProvider`",
+        "internal": false,
+        "fingerprint_facts": {
+          "cloud_provider": ""
+        }
+      },
+      "connection_host": {
+        "description": "The host address the server connected to for this scan",
+        "role": "connection",
+        "collected_by": "Ansible inventory variable `ansible_host`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "connection_port": {
+        "description": "The SSH port the server connected on",
+        "role": "connection",
+        "collected_by": "Ansible inventory variable `ansible_ssh_port`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "connection_timestamp": {
+        "description": "When the host was scanned, taken from the server clock rather than the host clock",
+        "role": "connection",
+        "collected_by": "`date +%Y%m%d%H%M%S` _(run on the Ansible controller)_",
+        "internal": false,
+        "fingerprint_facts": {
+          "system_last_checkin_date": ""
+        }
+      },
+      "connection_uuid": {
+        "description": "A UUID derived from the connection host address",
+        "role": "connection",
+        "collected_by": "Ansible inventory variable `ansible_host`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "cpu_core_count": {
+        "description": "The count of CPU cores",
+        "role": "cpu",
+        "collected_by": "post-processed by `cpu.ProcessCpuCoreCount`",
+        "internal": false,
+        "fingerprint_facts": {
+          "cpu_core_count": ""
+        }
+      },
+      "cpu_core_per_socket": {
+        "description": "The number of CPU cores per socket",
+        "role": "cpu",
+        "collected_by": "`cat /proc/cpuinfo 2>/dev/null | grep '^cpu cores\\s*.' | sed -n -e 's/^.*cpu cores\\s*.\\s*//p'`",
+        "internal": false,
+        "fingerprint_facts": {
+          "cpu_core_per_socket": ""
+        }
+      },
+      "cpu_count": {
+        "description": "The number of logical processors",
+        "role": "cpu",
+        "collected_by": "`cat /proc/cpuinfo 2>/dev/null | grep '^processor\\s*.' | wc -l`",
+        "internal": false,
+        "fingerprint_facts": {
+          "cpu_count": ""
+        }
+      },
+      "cpu_hyperthreading": {
+        "description": "Whether hyperthreading appears enabled, inferred by comparing cores to siblings",
+        "role": "cpu",
+        "collected_by": "`cat /proc/cpuinfo 2>/dev/null | grep '^cpu cores\\s*.' | sed -n -e 's/^.*cpu cores\\s*.\\s*//p'`<br>`cat /proc/cpuinfo 2>/dev/null | grep '^siblings\\s*.' | sed -n -e 's/^.*siblings\\s*.\\s*//p'`",
+        "internal": false,
+        "fingerprint_facts": {
+          "cpu_hyperthreading": ""
+        }
+      },
+      "cpu_model_name": {
+        "description": "The CPU model name",
+        "role": "cpu",
+        "collected_by": "`cat /proc/cpuinfo 2>/dev/null | grep '^model name\\s*.' | sed -n -e 's/^.*model name\\s*.\\s*//p'`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "cpu_model_ver": {
+        "description": "The CPU model version",
+        "role": "cpu",
+        "collected_by": "`cat /proc/cpuinfo 2>/dev/null | grep '^model\\s*:' | sed -n -e 's/^.*model\\s*:\\s*//p'`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "cpu_siblings": {
+        "description": "The number of hardware threads reported per processor",
+        "role": "cpu",
+        "collected_by": "`cat /proc/cpuinfo 2>/dev/null | grep '^siblings\\s*.' | sed -n -e 's/^.*siblings\\s*.\\s*//p'`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "cpu_socket_count": {
+        "description": "The number of physical CPU sockets",
+        "role": "cpu",
+        "collected_by": "post-processed by `cpu.ProcessCpuSocketCount`",
+        "internal": false,
+        "fingerprint_facts": {
+          "cpu_socket_count": ""
+        }
+      },
+      "cpu_vendor_id": {
+        "description": "The CPU vendor identifier",
+        "role": "cpu",
+        "collected_by": "`cat /proc/cpuinfo 2>/dev/null | grep '^vendor_id\\s*' | sed -n -e 's/^.*vendor_id\\s*.\\s*//p'`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "date_anaconda_log": {
+        "description": "The modification date of the Anaconda kickstart file, used to estimate when the system was installed",
+        "role": "date",
+        "collected_by": "`ls --full-time /root/anaconda-ks.cfg 2>/dev/null | grep -o '[0-9]\\{4\\}-[0-9]\\{2\\}-[0-9]\\{2\\}'`",
+        "internal": false,
+        "fingerprint_facts": {
+          "system_creation_date": ""
+        }
+      },
+      "date_filesystem_create": {
+        "description": "The creation date of the root filesystem",
+        "role": "date",
+        "collected_by": "`fs_date=$(tune2fs -l $(mount | egrep '/ type' | grep -o '/dev.* on' | sed -e 's/\\on//g') 2>/dev/null | grep 'Filesystem created' | sed 's/Filesystem created:\\s*//g'); if [[ $fs_date ]]; then date +'%F' -d \"$fs_date\"; else echo \"\" ; fi`",
+        "internal": false,
+        "fingerprint_facts": {
+          "system_creation_date": ""
+        }
+      },
+      "date_machine_id": {
+        "description": "The modification date of /etc/machine-id",
+        "role": "date",
+        "collected_by": "`if [ -f /etc/machine-id ] ; then ls --full-time /etc/machine-id 2>/dev/null | grep -o '[0-9]\\{4\\}-[0-9]\\{2\\}-[0-9]\\{2\\}' ; fi`",
+        "internal": false,
+        "fingerprint_facts": {
+          "system_creation_date": ""
+        }
+      },
+      "dmi_bios_vendor": {
+        "description": "The BIOS vendor reported by DMI",
+        "role": "dmi",
+        "collected_by": "`command -v dmidecode`<br>`dmidecode -s bios-vendor 2>/dev/null`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "dmi_bios_version": {
+        "description": "The BIOS version reported by DMI",
+        "role": "dmi",
+        "collected_by": "`command -v dmidecode`<br>`dmidecode -s bios-version 2>/dev/null`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "dmi_chassis_asset_tag": {
+        "description": "The chassis asset tag from DMI, used to identify some cloud providers",
+        "role": "cloud_provider",
+        "collected_by": "post-processed by `cloud_provider.ProcessDmiChassisAssetTag`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "dmi_system_manufacturer": {
+        "description": "The system manufacturer reported by DMI",
+        "role": "dmi",
+        "collected_by": "`command -v dmidecode`<br>`dmidecode 2>/dev/null | grep -A4 'System Information' | grep 'Manufacturer' | sed -n -e 's/^.*Manufacturer:\\s//p'`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "dmi_system_product_name": {
+        "description": "The system product name from DMI, used to identify some cloud providers",
+        "role": "cloud_provider",
+        "collected_by": "post-processed by `cloud_provider.ProcessDmiSystemProductName`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "dmi_system_uuid": {
+        "description": "The system UUID reported by DMI",
+        "role": "dmi",
+        "collected_by": "post-processed by `dmi.ProcessDmiSystemUuid`",
+        "internal": false,
+        "fingerprint_facts": {
+          "bios_uuid": ""
+        }
+      },
+      "eap5_home_candidates": {
+        "description": "Candidate JBoss EAP 5 installation directories",
+        "role": "jboss_eap5",
+        "collected_by": "`locate JBossEULA.txt | sed -n -e \"s/\\(.*\\)\\/jboss-as\\/\\(.*\\)/\\1/gp\" | uniq`<br>`ps -A -o comm -o args e --columns 10000 | egrep '^java.*(eap|jboss).*' | tr -s ' =:' '\\n' | sed -n -e \"s/\\(.*\\)\\/jboss-as\\/\\(.*\\)/\\1/gp\" | uniq`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "eap5_home_ls_jboss_as": {
+        "description": "Contents of the jboss-as directory in each JBoss EAP 5 candidate home",
+        "role": "jboss_eap5",
+        "collected_by": "`ls -1 '{{ item }}/jboss-as' 2>/dev/null`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "eap5_home_readme_html": {
+        "description": "The readme.html file in each JBoss EAP 5 candidate home, used for version detection",
+        "role": "jboss_eap5",
+        "collected_by": "`cat '{{ item }}/readme.html' 2>/dev/null`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "eap5_home_run_jar_manifest": {
+        "description": "The manifest of run.jar in each JBoss EAP 5 candidate home",
+        "role": "jboss_eap5",
+        "collected_by": "`unzip -p '{{ item }}/jboss-as/bin/run.jar' META-INF/MANIFEST.MF`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "eap5_home_run_jar_version": {
+        "description": "The version reported by run.jar in each JBoss EAP 5 candidate home",
+        "role": "jboss_eap5",
+        "collected_by": "`java -jar '{{ item }}/jboss-as/bin/run.jar' --version`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "eap5_home_version_txt": {
+        "description": "The version.txt file in each JBoss EAP 5 candidate home",
+        "role": "jboss_eap5",
+        "collected_by": "`cat '{{ item }}/version.txt' 2>/dev/null`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "eap_home_bin": {
+        "description": "Contents of the bin directory in each JBoss EAP candidate home",
+        "role": "jboss_eap",
+        "collected_by": "`ls -1 \"{{ item }}\"/bin 2>/dev/null`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "eap_home_candidates": {
+        "description": "Candidate JBoss EAP installation directories",
+        "role": "jboss_eap",
+        "collected_by": "`find {{search_directories}} -xdev -type f -name jboss-modules.jar 2> /dev/null | xargs -n 1 --no-run-if-empty dirname | sort -u`<br>`for proc_pid in $(find /proc -maxdepth 1 -xdev -name \"[0-9]*\" 2>/dev/null); do ls -l ${proc_pid}/fd 2>/dev/null | grep \"java\"; done | grep -e \"/modules/system/layers/base\\|/opt/rh/eap[0-9]\\+/root/usr/share/wildfly\" | sed -n \"s/.*\\-> //p\" | sed -n 's/\\/modules\\/system\\/layers\\/base.*//p;s/\\(.*wildfly\\).*/\\1/p' | sort -u`<br>`locate jboss-modules.jar | xargs -n 1 --no-run-if-empty dirname`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "eap_home_jboss_modules_manifest": {
+        "description": "The manifest of jboss-modules.jar in each JBoss EAP candidate home",
+        "role": "jboss_eap",
+        "collected_by": "`unzip -p \"{{ item }}\"/jboss-modules.jar META-INF/MANIFEST.MF 2>/dev/null`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "eap_home_jboss_modules_version": {
+        "description": "The version reported by jboss-modules.jar in each JBoss EAP candidate home",
+        "role": "jboss_eap",
+        "collected_by": "`java -jar \"{{ item }}\"/jboss-modules.jar -version 2>/dev/null`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "eap_home_layers": {
+        "description": "The module layers present in each JBoss EAP candidate home",
+        "role": "jboss_eap",
+        "collected_by": "`ls -1 \"{{ item }}\"/modules/system/layers 2>/dev/null`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "eap_home_layers_conf": {
+        "description": "The modules/layers.conf file in each JBoss EAP candidate home",
+        "role": "jboss_eap",
+        "collected_by": "`cat '{{ item }}/modules/layers.conf' 2>/dev/null`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "eap_home_ls": {
+        "description": "Directory listing of each JBoss EAP candidate home",
+        "role": "jboss_eap",
+        "collected_by": "`ls -1 \"{{ item }}\" 2>/dev/null`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "eap_home_readme_txt": {
+        "description": "The README.txt file in each JBoss EAP candidate home",
+        "role": "jboss_eap",
+        "collected_by": "`cat '{{ item }}/README.txt' 2>/dev/null`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "eap_home_version_txt": {
+        "description": "The version.txt file in each JBoss EAP candidate home",
+        "role": "jboss_eap",
+        "collected_by": "`cat '{{ item }}/version.txt' 2>/dev/null`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "etc_machine_id": {
+        "description": "The contents of /etc/machine-id, which uniquely identifies the installation",
+        "role": "etc_release",
+        "collected_by": "`if [ -f /etc/machine-id ]; then cat /etc/machine-id; fi | tr -d '\\r' | tr -d '\\n'`",
+        "internal": false,
+        "fingerprint_facts": {
+          "etc_machine_id": ""
+        }
+      },
+      "etc_release_name": {
+        "description": "The operating system name from the release file",
+        "role": "etc_release",
+        "collected_by": "`. /etc/lsb-release && echo \"$DISTRIB_ID\" && echo \"$DISTRIB_RELEASE\"`<br>`cat {{ internal_release_file }}`<br>`lsb_release -si -sr`<br>`uname -s -r`",
+        "internal": false,
+        "fingerprint_facts": {
+          "os_name": ""
+        }
+      },
+      "etc_release_release": {
+        "description": "The full release string from the operating system release file",
+        "role": "etc_release",
+        "collected_by": "`. /etc/lsb-release && echo \"$DISTRIB_ID\" && echo \"$DISTRIB_RELEASE\"`<br>`cat {{ internal_release_file }}`<br>`lsb_release -si -sr`<br>`uname -s -r`",
+        "internal": false,
+        "fingerprint_facts": {
+          "os_release": ""
+        }
+      },
+      "etc_release_version": {
+        "description": "The operating system version from the release file",
+        "role": "etc_release",
+        "collected_by": "`. /etc/lsb-release && echo \"$DISTRIB_ID\" && echo \"$DISTRIB_RELEASE\"`<br>`cat {{ internal_release_file }}`<br>`lsb_release -si -sr`<br>`uname -s -r`",
+        "internal": false,
+        "fingerprint_facts": {
+          "os_version": ""
+        }
+      },
+      "fuse_activemq_version": {
+        "description": "Red Hat Fuse ActiveMQ version found on disk",
+        "role": "jboss_fuse_on_karaf",
+        "collected_by": "`locate activemq | grep fuse | sed -n 's/^.*\\(redhat-[0-9]\\{6\\}\\).*/\\1/p'`<br>`ls -1 '{{ item }}/system/org/apache/activemq/activemq-camel' 2>/dev/null | grep fuse | sed -n 's/^.*\\(redhat-[0-9]\\{6\\}\\).*/\\1/p'`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "fuse_camel_version": {
+        "description": "Red Hat Fuse Camel version found on disk",
+        "role": "jboss_fuse_on_karaf",
+        "collected_by": "`locate camel-core | grep fuse | sed -n 's/.*\\(redhat-[0-9]\\{6\\}\\).*/\\1/p'`<br>`ls -1 '{{ item }}/system/org/apache/camel/camel-core' 2>/dev/null | grep fuse | sed -n 's/^.*\\(redhat-[0-9]\\{6\\}\\).*/\\1/p'`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "fuse_cxf_version": {
+        "description": "Red Hat Fuse CXF version found on disk",
+        "role": "jboss_fuse_on_karaf",
+        "collected_by": "`locate cxf-rt | grep fuse | sed -n 's/^.*\\(redhat-[0-9]\\{6\\}\\).*/\\1/p'`<br>`ls -1 '{{ item }}/system/org/apache/cxf/cxf-rt-bindings-coloc' 2>/dev/null | grep fuse |sed -n 's/^.*\\(redhat-[0-9]\\{6\\}\\).*/\\1/p'`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "host_done": {
+        "description": "Marker set once every scan role has finished for the host",
+        "role": "host_done",
+        "collected_by": "_(constant)_",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "hostnamectl": {
+        "description": "The output of hostnamectl status, including chassis type and operating system",
+        "role": "hostnamectl",
+        "collected_by": "`hostnamectl status`",
+        "internal": false,
+        "fingerprint_facts": {
+          "infrastructure_type": ""
+        }
+      },
+      "ifconfig_ip_addresses": {
+        "description": "IP addresses reported by ifconfig",
+        "role": "ifconfig",
+        "collected_by": "`ifconfig -a`",
+        "internal": false,
+        "fingerprint_facts": {
+          "ip_addresses": ""
+        }
+      },
+      "ifconfig_mac_addresses": {
+        "description": "MAC addresses reported by ifconfig",
+        "role": "ifconfig",
+        "collected_by": "`ifconfig -a | grep -o -E '([[:xdigit:]]{1,2}:){5}[[:xdigit:]]{1,2}'`",
+        "internal": false,
+        "fingerprint_facts": {
+          "mac_addresses": ""
+        }
+      },
+      "insights_client_id": {
+        "description": "The Red Hat Insights client identifier registered on the system",
+        "role": "insights",
+        "collected_by": "`if [ -f /etc/insights-client/machine-id ] ; then cat /etc/insights-client/machine-id; fi || if [ -f /etc/redhat-access-insights ] ; then cat /etc/redhat-access-insights/machine-id; fi | tr -d '\\r' | tr -d '\\n'`",
+        "internal": false,
+        "fingerprint_facts": {
+          "insights_client_id": ""
+        }
+      },
+      "installed_products": {
+        "description": "Red Hat products installed, read from the product certificates under /etc/pki",
+        "role": "installed_products",
+        "collected_by": "`find /etc/pki/product*/ -name '*pem' -exec rct cat-cert --no-content '{}' \\; | grep -B2 -A4 -E '^\\s+ID:'`",
+        "internal": false,
+        "fingerprint_facts": {
+          "installed_products": ""
+        }
+      },
+      "internal_cpu_model_name_kvm": {
+        "description": "",
+        "role": "virt",
+        "collected_by": "`model_name=$(cat /proc/cpuinfo 2>/dev/null | grep '^model name\\s*:' | sed -n -e 's/^.*model name\\s*:\\s//p'); if [[ $model_name == *QEMU ]]; then echo \"Y\"; else echo \"N\"; fi`",
+        "internal": true,
+        "fingerprint_facts": {}
+      },
+      "internal_cpu_socket_count_cpuinfo": {
+        "description": "",
+        "role": "cpu",
+        "collected_by": "`cat /proc/cpuinfo 2>/dev/null | grep 'physical id' | sort -u | wc -l`",
+        "internal": true,
+        "fingerprint_facts": {}
+      },
+      "internal_cpu_socket_count_dmi": {
+        "description": "",
+        "role": "cpu",
+        "collected_by": "`dmidecode -t 4 | egrep 'Designation|Status'`",
+        "internal": true,
+        "fingerprint_facts": {}
+      },
+      "internal_distro_standard_release": {
+        "description": "",
+        "role": "etc_release",
+        "collected_by": "_(constant)_",
+        "internal": true,
+        "fingerprint_facts": {}
+      },
+      "internal_dmi_chassis_asset_tag": {
+        "description": "",
+        "role": "cloud_provider",
+        "collected_by": "`dmidecode -t chassis 2>/dev/null | grep \"Asset Tag\"`",
+        "internal": true,
+        "fingerprint_facts": {}
+      },
+      "internal_dmi_system_product_name": {
+        "description": "",
+        "role": "cloud_provider",
+        "collected_by": "`dmidecode -t system 2>/dev/null | grep \"Product Name\"`",
+        "internal": true,
+        "fingerprint_facts": {}
+      },
+      "internal_dmi_system_uuid": {
+        "description": "",
+        "role": "dmi",
+        "collected_by": "`dmidecode -s system-uuid 2>/dev/null`",
+        "internal": true,
+        "fingerprint_facts": {}
+      },
+      "internal_have_chkconfig": {
+        "description": "",
+        "role": "check_dependencies",
+        "collected_by": "`command -v chkconfig`",
+        "internal": true,
+        "fingerprint_facts": {}
+      },
+      "internal_have_dmidecode": {
+        "description": "",
+        "role": "check_dependencies",
+        "collected_by": "`command -v dmidecode`",
+        "internal": true,
+        "fingerprint_facts": {}
+      },
+      "internal_have_ifconfig": {
+        "description": "",
+        "role": "check_dependencies",
+        "collected_by": "`command -v ifconfig`",
+        "internal": true,
+        "fingerprint_facts": {}
+      },
+      "internal_have_ifconfig_user": {
+        "description": "",
+        "role": "check_dependencies",
+        "collected_by": "`command -v ifconfig`",
+        "internal": true,
+        "fingerprint_facts": {}
+      },
+      "internal_have_ip": {
+        "description": "",
+        "role": "check_dependencies",
+        "collected_by": "`command -v ip`",
+        "internal": true,
+        "fingerprint_facts": {}
+      },
+      "internal_have_ip_user": {
+        "description": "",
+        "role": "check_dependencies",
+        "collected_by": "`command -v ip`",
+        "internal": true,
+        "fingerprint_facts": {}
+      },
+      "internal_have_java": {
+        "description": "",
+        "role": "check_dependencies",
+        "collected_by": "`command -v java`",
+        "internal": true,
+        "fingerprint_facts": {}
+      },
+      "internal_have_locate": {
+        "description": "",
+        "role": "check_dependencies",
+        "collected_by": "`command -v locate`<br>`locate echo`",
+        "internal": true,
+        "fingerprint_facts": {}
+      },
+      "internal_have_rct_user": {
+        "description": "",
+        "role": "check_dependencies",
+        "collected_by": "`command -v rct`",
+        "internal": true,
+        "fingerprint_facts": {}
+      },
+      "internal_have_rpm_user": {
+        "description": "",
+        "role": "check_dependencies",
+        "collected_by": "`command -v rpm`",
+        "internal": true,
+        "fingerprint_facts": {}
+      },
+      "internal_have_subscription_manager": {
+        "description": "",
+        "role": "check_dependencies",
+        "collected_by": "`command -v subscription-manager`",
+        "internal": true,
+        "fingerprint_facts": {}
+      },
+      "internal_have_systemctl": {
+        "description": "",
+        "role": "check_dependencies",
+        "collected_by": "`command -v systemctl`",
+        "internal": true,
+        "fingerprint_facts": {}
+      },
+      "internal_have_tune2fs_user": {
+        "description": "",
+        "role": "check_dependencies",
+        "collected_by": "`command -v tune2fs`",
+        "internal": true,
+        "fingerprint_facts": {}
+      },
+      "internal_have_unzip": {
+        "description": "",
+        "role": "check_dependencies",
+        "collected_by": "`command -v unzip`",
+        "internal": true,
+        "fingerprint_facts": {}
+      },
+      "internal_have_virsh_user": {
+        "description": "",
+        "role": "check_dependencies",
+        "collected_by": "`command -v virsh`",
+        "internal": true,
+        "fingerprint_facts": {}
+      },
+      "internal_have_virt_what": {
+        "description": "",
+        "role": "check_dependencies",
+        "collected_by": "`command -v virt-what`",
+        "internal": true,
+        "fingerprint_facts": {}
+      },
+      "internal_have_yum": {
+        "description": "",
+        "role": "check_dependencies",
+        "collected_by": "`command -v yum`",
+        "internal": true,
+        "fingerprint_facts": {}
+      },
+      "internal_kvm_found": {
+        "description": "",
+        "role": "virt",
+        "collected_by": "`if [ -e /dev/kvm ]; then echo \"Y\"; else echo \"N\"; fi`",
+        "internal": true,
+        "fingerprint_facts": {}
+      },
+      "internal_release_file": {
+        "description": "",
+        "role": "etc_release",
+        "collected_by": "`for i in \\ /etc/debian_version \\ {{ internal_distro_standard_release|join(' ') }} \\ /etc/lsb-release \\ ; do [ -f $i ] && echo $i && break done;`",
+        "internal": true,
+        "fingerprint_facts": {}
+      },
+      "internal_sys_manufacturer": {
+        "description": "",
+        "role": "virt",
+        "collected_by": "`dmidecode | grep -A4 'System Information' | grep 'Manufacturer' | sed -n -e 's/^.*Manufacturer:\\s//p'`",
+        "internal": true,
+        "fingerprint_facts": {}
+      },
+      "internal_system_user_count": {
+        "description": "",
+        "role": "user_data",
+        "collected_by": "`cat /etc/passwd`",
+        "internal": true,
+        "fingerprint_facts": {}
+      },
+      "internal_xen_guest": {
+        "description": "",
+        "role": "virt",
+        "collected_by": "`ps aux | grep xend | grep -v grep | wc -l`",
+        "internal": true,
+        "fingerprint_facts": {}
+      },
+      "internal_xen_privcmd_found": {
+        "description": "",
+        "role": "virt",
+        "collected_by": "`if [ -e /proc/xen/privcmd ]; then echo \"Y\"; else echo \"N\"; fi`",
+        "internal": true,
+        "fingerprint_facts": {}
+      },
+      "ip_address_show_ipv4": {
+        "description": "IPv4 addresses reported by the ip command",
+        "role": "ip",
+        "collected_by": "`ip address show | cat -`",
+        "internal": false,
+        "fingerprint_facts": {
+          "ip_addresses": "ip_address_show_ipv4/ip_address_show_ipv6"
+        }
+      },
+      "ip_address_show_ipv6": {
+        "description": "IPv6 addresses reported by the ip command",
+        "role": "ip",
+        "collected_by": "`ip address show | cat -`",
+        "internal": false,
+        "fingerprint_facts": {
+          "ip_addresses": "ip_address_show_ipv4/ip_address_show_ipv6"
+        }
+      },
+      "ip_address_show_mac": {
+        "description": "MAC addresses reported by the ip command",
+        "role": "ip",
+        "collected_by": "`ip address show | cat -`",
+        "internal": false,
+        "fingerprint_facts": {
+          "mac_addresses": ""
+        }
+      },
+      "jboss_activemq_ver": {
+        "description": "ActiveMQ versions found in Red Hat JAR files on disk",
+        "role": "jboss_fuse",
+        "collected_by": "`FOUND=\"\"; for jar in `find {{search_directories}} -type f -xdev -name \\*activemq-\\*redhat\\*.jar 2>/dev/null | grep fuse | sed -n 's/.*\\(redhat-[0-9]\\{6\\}\\).*/\\1/p' | sort -u`; do if [ ! -z \"${jar}\" ]; then if [ ! -z \"$FOUND\" ]; then FOUND=\"$FOUND; $jar\"; else FOUND=${jar}; fi; fi; done; echo ${FOUND}`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "jboss_camel_ver": {
+        "description": "Camel versions found in Red Hat JAR files on disk",
+        "role": "jboss_fuse",
+        "collected_by": "`FOUND=\"\"; for jar in `find {{search_directories}} -type f -xdev -name \\*camel-core\\*redhat\\*.jar 2>/dev/null | grep fuse | sed -n 's/.*\\(redhat-[0-9]\\{6\\}\\).*/\\1/p' | sort -u`; do if [ ! -z \"${jar}\" ]; then if [ ! -z \"$FOUND\" ]; then FOUND=\"$FOUND; $jar\"; else FOUND=${jar}; fi; fi; done; echo ${FOUND}`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "jboss_cxf_ver": {
+        "description": "CXF versions found in Red Hat JAR files on disk",
+        "role": "jboss_fuse",
+        "collected_by": "`FOUND=\"\"; for jar in `find {{search_directories}} -type f -xdev -name \\*cxf-rt\\*redhat\\*.jar 2>/dev/null | grep fuse | sed -n 's/.*\\(redhat-[0-9]\\{6\\}\\).*/\\1/p' | sort -u`; do if [ ! -z \"${jar}\" ]; then if [ ! -z \"$FOUND\" ]; then FOUND=\"$FOUND; $jar\"; else FOUND=${jar}; fi; fi; done; echo ${FOUND}`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "jboss_eap_chkconfig": {
+        "description": "chkconfig output, searched for JBoss EAP services",
+        "role": "jboss_eap",
+        "collected_by": "`chkconfig --list`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "jboss_eap_common_files": {
+        "description": "Which of the common JBoss EAP installation paths exist",
+        "role": "jboss_eap",
+        "collected_by": "`test -e \"{{ item }}\"`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "jboss_eap_find_jboss_modules_jar": {
+        "description": "Directories containing jboss-modules.jar, located with find",
+        "role": "jboss_eap",
+        "collected_by": "`find {{search_directories}} -xdev -type f -name jboss-modules.jar 2> /dev/null | xargs -n 1 --no-run-if-empty dirname | sort -u`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "jboss_eap_id_jboss": {
+        "description": "Whether a jboss user account exists on the system",
+        "role": "jboss_eap",
+        "collected_by": "`id -u jboss`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "jboss_eap_jar_ver": {
+        "description": "JBoss EAP versions read from jboss-modules.jar files",
+        "role": "jboss_eap",
+        "collected_by": "`FOUND=\"\"; for jar in `find {{search_directories}} -xdev -name 'jboss-modules.jar' 2>/dev/null | grep -v '\\.installation/patches'`; do VERSION=$(java -jar ${jar} -version 2> /dev/null | grep version | sed 's/.*version\\s//g'); inode=$(stat -c '%i' \"${jar}\"); fs=$(df -T \"${jar}\" | grep \"/dev\" | sed 's/ .*//'); ctime=$(stat ${jar} | grep 'Change' | grep -oP '[1-2][0-9]{3}-[0-1][0-9]-[0-3][0-9]'); if [ ! -z \"${VERSION}\" ]; then if [ ! -z \"$FOUND\" ]; then FOUND=\"$FOUND; $VERSION**$ctime\"; else FOUND=${VERSION}'**'${ctime}; fi; fi; done; echo ${FOUND}`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "jboss_eap_locate_jboss_modules_jar": {
+        "description": "Directories containing jboss-modules.jar, located with locate",
+        "role": "jboss_eap",
+        "collected_by": "`locate jboss-modules.jar | xargs -n 1 --no-run-if-empty dirname`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "jboss_eap_packages": {
+        "description": "Installed RPM packages that belong to JBoss EAP",
+        "role": "jboss_eap",
+        "collected_by": "`rpm -qa --qf \"%{NAME}|%{VERSION}|%{RELEASE}|%{INSTALLTIME}|%{VENDOR}|%{BUILDTIME}|%{BUILDHOST}|%{SOURCERPM}|%{LICENSE}|%{PACKAGER}|%{INSTALLTIME:date}|%{BUILDTIME:date}\\n\" | grep -E '(eap[0-9]+)|(jbossas)' | sort`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "jboss_eap_run_jar_ver": {
+        "description": "JBoss EAP versions read from run.jar files",
+        "role": "jboss_eap",
+        "collected_by": "`FOUND=\"\"; for jar in `find {{search_directories}} -xdev -name 'run.jar' 2>/dev/null`; do VERSION=$(java -jar ${jar} --version 2> /dev/null | grep build | sed 's/.*[CS]V[NS]Tag.//g' | sed 's/\\sdate.*//g'); inode=$(stat -c '%i' \"${jar}\"); fs=$(df -T \"${jar}\" | tail -1 | sed 's/ .*//'); ctime=$(stat ${jar} | grep 'Change' | grep -oP '[1-2][0-9]{3}-[0-1][0-9]-[0-3][0-9]'); if [ ! -z \"${VERSION}\" ]; then if [ ! -z \"$FOUND\" ]; then FOUND=\"$FOUND; $VERSION**${ctime}\"; else FOUND=${VERSION}'**'${ctime}; fi; fi; done; echo ${FOUND};`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "jboss_eap_running_paths": {
+        "description": "Installation paths of currently running JBoss EAP processes",
+        "role": "jboss_eap",
+        "collected_by": "`for proc_pid in $(find /proc -maxdepth 1 -xdev -name \"[0-9]*\" 2>/dev/null); do ls -l ${proc_pid}/fd 2>/dev/null | grep \"java\"; done | grep -e \"/modules/system/layers/base\\|/opt/rh/eap[0-9]\\+/root/usr/share/wildfly\" | sed -n \"s/.*\\-> //p\" | sed -n 's/\\/modules\\/system\\/layers\\/base.*//p;s/\\(.*wildfly\\).*/\\1/p' | sort -u`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "jboss_eap_systemctl_unit_files": {
+        "description": "systemd unit files, searched for JBoss EAP services",
+        "role": "jboss_eap",
+        "collected_by": "`systemctl list-unit-files --no-pager`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "jboss_fuse_activemq_ver": {
+        "description": "Red Hat Fuse ActiveMQ versions located on disk",
+        "role": "jboss_fuse_on_karaf",
+        "collected_by": "`locate activemq | grep fuse | sed -n 's/^.*\\(redhat-[0-9]\\{6\\}\\).*/\\1/p'`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "jboss_fuse_camel_ver": {
+        "description": "Red Hat Fuse Camel versions located on disk",
+        "role": "jboss_fuse_on_karaf",
+        "collected_by": "`locate camel-core | grep fuse | sed -n 's/.*\\(redhat-[0-9]\\{6\\}\\).*/\\1/p'`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "jboss_fuse_chkconfig": {
+        "description": "chkconfig output, searched for Red Hat Fuse services",
+        "role": "jboss_fuse_on_karaf",
+        "collected_by": "`chkconfig --list`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "jboss_fuse_cxf_ver": {
+        "description": "Red Hat Fuse CXF versions located on disk",
+        "role": "jboss_fuse_on_karaf",
+        "collected_by": "`locate cxf-rt | grep fuse | sed -n 's/^.*\\(redhat-[0-9]\\{6\\}\\).*/\\1/p'`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "jboss_fuse_on_eap_activemq_ver": {
+        "description": "ActiveMQ version in a Red Hat Fuse on JBoss EAP installation",
+        "role": "jboss_eap",
+        "collected_by": "`ls -1 '{{ item }}/modules/system/layers/fuse/org/apache/activemq/main' 2>/dev/null | sed -n 's/^.*\\(redhat-[0-9]\\{6\\}\\).*/\\1/p' | sed 's/\\n//'`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "jboss_fuse_on_eap_camel_ver": {
+        "description": "Camel version in a Red Hat Fuse on JBoss EAP installation",
+        "role": "jboss_eap",
+        "collected_by": "`ls -1 '{{ item }}/modules/system/layers/fuse/org/apache/camel/core/main' 2>/dev/null | sed -n 's/^.*\\(redhat-[0-9]\\{6\\}\\).*/\\1/p'`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "jboss_fuse_on_eap_cxf_ver": {
+        "description": "CXF version in a Red Hat Fuse on JBoss EAP installation",
+        "role": "jboss_eap",
+        "collected_by": "`ls -1 '{{ item }}/modules/system/layers/base/org/apache/cxf/impl/main' 2>/dev/null | sed -n 's/^.*\\(redhat-[0-9]\\{6\\}\\).*/\\1/p'`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "jboss_fuse_on_karaf_activemq_ver": {
+        "description": "ActiveMQ version in a Red Hat Fuse on Apache Karaf installation",
+        "role": "jboss_fuse_on_karaf",
+        "collected_by": "`ls -1 '{{ item }}/system/org/apache/activemq/activemq-camel' 2>/dev/null | grep fuse | sed -n 's/^.*\\(redhat-[0-9]\\{6\\}\\).*/\\1/p'`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "jboss_fuse_on_karaf_camel_ver": {
+        "description": "Camel version in a Red Hat Fuse on Apache Karaf installation",
+        "role": "jboss_fuse_on_karaf",
+        "collected_by": "`ls -1 '{{ item }}/system/org/apache/camel/camel-core' 2>/dev/null | grep fuse | sed -n 's/^.*\\(redhat-[0-9]\\{6\\}\\).*/\\1/p'`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "jboss_fuse_on_karaf_cxf_ver": {
+        "description": "CXF version in a Red Hat Fuse on Apache Karaf installation",
+        "role": "jboss_fuse_on_karaf",
+        "collected_by": "`ls -1 '{{ item }}/system/org/apache/cxf/cxf-rt-bindings-coloc' 2>/dev/null | grep fuse |sed -n 's/^.*\\(redhat-[0-9]\\{6\\}\\).*/\\1/p'`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "jboss_fuse_systemctl_unit_files": {
+        "description": "systemd unit files, searched for Red Hat Fuse services",
+        "role": "jboss_fuse_on_karaf",
+        "collected_by": "`systemctl list-unit-files --no-pager`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "jboss_processes": {
+        "description": "Running Java processes that appear to be JBoss",
+        "role": "jboss_eap",
+        "collected_by": "`ps -A -o comm -o args e --columns 10000 | grep java | grep jboss | grep -v \"/usr/bin/grep\"`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "jws_has_cert": {
+        "description": "Whether the JBoss Web Server product certificate is present",
+        "role": "jboss_ws",
+        "collected_by": "`ls /etc/pki/product/185.pem /etc/pki/product-default/185.pem 2>/dev/null | sort -u`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "jws_has_eula_txt_file": {
+        "description": "Whether the JBoss Web Server licence file is present in the installation directory",
+        "role": "jboss_ws",
+        "collected_by": "`if [ -f \"{{ jws_home }}\"/JBossEULA.txt ]; then FOUND=\"true\"; else FOUND=\"false\"; fi; echo ${FOUND}`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "jws_home": {
+        "description": "The JBoss Web Server installation directory",
+        "role": "jboss_ws",
+        "collected_by": "`ls -d1 \"{{ item }}\" 2>/dev/null`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "jws_home_candidates": {
+        "description": "Candidate JBoss Web Server installation directories",
+        "role": "jboss_ws",
+        "collected_by": "`find {{search_directories}} -type d 2>/dev/null | egrep '(ews|jws).*[0-9]+\\.[0-9]+$'`<br>`locate tomcat?/bin/startup.sh | awk -F 'tomcat' '{print $1}' | head -1`<br>`ps -ef | grep tomcat | grep java |awk -F\"catalina.base=\" '{split($2,a,\" \");print FS a[1]}' | awk 'BEGIN {FS=\"/\";OFS=\"/\";}{ $1=\"\"; $NF=\"\";print}'`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "jws_installed_with_rpm": {
+        "description": "Whether JBoss Web Server was installed from RPM packages",
+        "role": "jboss_ws",
+        "collected_by": "`yum -C grouplist {{item}} 2>/dev/null | grep -A1 'Installed Groups:' | grep 'Red Hat JBoss Web Server [0-9]\\+'`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "jws_version": {
+        "description": "The JBoss Web Server version, taken from its bundled Apache Tomcat",
+        "role": "jboss_ws",
+        "collected_by": "`(echo -n $(.\"{{ jws_home }}\"/httpd/sbin/httpd -v | grep Apache); echo $(.\"{{ jws_home }}\"/tomcat*/bin/version.sh | grep \"Server version\")) | sed -e 's/Server version\\: //g'`<br>`awk -F 'id=' '/JWS/ {print substr($2,16,9)}' \"{{ jws_home }}\"/tomcat?/webapps/docs/changelog.html 2>/dev/null | grep JWS | head -n1`<br>`cat \"{{ jws_home }}\"/version.txt 2>/dev/null| grep \"Red Hat JBoss Web Server\"`<br>`systemctl status 'jws*-tomcat.service' 2>/dev/null | grep \"Apache Tomcat Web\" | grep -o 'jws[0-9]\\+'`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "karaf_find_karaf_jar": {
+        "description": "Directories containing karaf.jar, located with find",
+        "role": "jboss_fuse_on_karaf",
+        "collected_by": "`find {{search_directories}} -xdev -type f -name karaf.jar 2> /dev/null | sed -n -e 's/\\(.*\\)lib\\/karaf\\.jar$/\\1/p' | xargs -n 1 --no-run-if-empty readlink --canonicalize | sort -u`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "karaf_home_bin_fuse": {
+        "description": "Whether bin/fuse exists in each Karaf home, indicating Red Hat Fuse",
+        "role": "jboss_fuse_on_karaf",
+        "collected_by": "`ls -1 \"{{ item }}\"/bin/fuse 2>/dev/null`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "karaf_home_system_org_jboss": {
+        "description": "Whether system/org/jboss exists in each Karaf home",
+        "role": "jboss_fuse_on_karaf",
+        "collected_by": "`ls -1 \"{{ item }}\"/system/org/jboss 2>/dev/null`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "karaf_homes": {
+        "description": "Apache Karaf installation directories",
+        "role": "jboss_fuse_on_karaf",
+        "collected_by": "`find {{search_directories}} -xdev -type f -name karaf.jar 2> /dev/null | sed -n -e 's/\\(.*\\)lib\\/karaf\\.jar$/\\1/p' | xargs -n 1 --no-run-if-empty readlink --canonicalize | sort -u`<br>`locate karaf.jar | sed -n -e 's/\\(.*\\)lib\\/karaf\\.jar$/\\1/p' | xargs -n 1 --no-run-if-empty readlink --canonicalize`<br>`ps -A -o args | egrep --invert-match '(^sed)|(\\| sed)' | sed -n -e 's/.*-Dkaraf.base=\\([^[:space:]]*\\).*/\\1/pg;s/.*-Dkaraf.home=\\([^[:space:]]*\\).*/\\1/pg' | xargs -n 1 --no-run-if-empty readlink --canonicalize`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "karaf_locate_karaf_jar": {
+        "description": "Directories containing karaf.jar, located with locate",
+        "role": "jboss_fuse_on_karaf",
+        "collected_by": "`locate karaf.jar | sed -n -e 's/\\(.*\\)lib\\/karaf\\.jar$/\\1/p' | xargs -n 1 --no-run-if-empty readlink --canonicalize`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "karaf_running_processes": {
+        "description": "Karaf installation paths of currently running processes",
+        "role": "jboss_fuse_on_karaf",
+        "collected_by": "`ps -A -o args | egrep --invert-match '(^sed)|(\\| sed)' | sed -n -e 's/.*-Dkaraf.base=\\([^[:space:]]*\\).*/\\1/pg;s/.*-Dkaraf.home=\\([^[:space:]]*\\).*/\\1/pg' | xargs -n 1 --no-run-if-empty readlink --canonicalize`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "redhat_packages_certs": {
+        "description": "Red Hat product certificates present under /etc/pki",
+        "role": "redhat_packages",
+        "collected_by": "`ls /etc/pki/product/ /etc/pki/product-default/ 2> /dev/null |grep '.pem' | sort -u | tr '\\n' ';'`",
+        "internal": false,
+        "fingerprint_facts": {
+          "redhat_certs": ""
+        }
+      },
+      "redhat_packages_gpg_is_redhat": {
+        "description": "Whether any installed package is signed by Red Hat",
+        "role": "redhat_packages",
+        "collected_by": "`SIG=\"%{DSAHEADER:pgpsig}|%{RSAHEADER:pgpsig}|%{SIGGPG:pgpsig}|%{SIGPGP:pgpsig}\"; rpm --querytags 2>/dev/null | grep -qi openpgp && SIG=\"$SIG|%{OPENPGP:pgpsig}\"; if [ $(rpm -qa --qf \"$SIG\\n\" | grep 'Key ID 199e2f91fd431d51\\|Key ID 5326810137017186\\|Key ID 219180cddb42a60e\\|Key ID 7514f77d8366b0d9\\|Key ID 45689c882fa658e0\\|Key ID e1a4bd708a828aad\\|Key ID f76f66c3d4082792\\|Key ID 1ac4971355a34a82\\|Key ID 08dd962c1c711042\\|Key ID 5054e4a45a6340b3\\|Key ID e60d446e63405576\\|Key ID d246d6276afedf8f' | wc -l) -gt 0 ]; then echo \"Y\"; else echo \"N\"; fi`",
+        "internal": false,
+        "fingerprint_facts": {
+          "is_redhat": ""
+        }
+      },
+      "redhat_packages_gpg_last_built": {
+        "description": "Build time of the most recently built Red Hat signed package",
+        "role": "redhat_packages",
+        "collected_by": "`SIG=\"%{DSAHEADER:pgpsig}|%{RSAHEADER:pgpsig}|%{SIGGPG:pgpsig}|%{SIGPGP:pgpsig}\"; rpm --querytags 2>/dev/null | grep -qi openpgp && SIG=\"$SIG|%{OPENPGP:pgpsig}\"; rpm -qa --qf \"%{BUILDTIME} $SIG |%{NAME}-%{VERSION} Built:%{BUILDTIME:date}\\n\" | grep 'Key ID 199e2f91fd431d51\\|Key ID 5326810137017186\\|Key ID 219180cddb42a60e\\|Key ID 7514f77d8366b0d9\\|Key ID 45689c882fa658e0\\|Key ID e1a4bd708a828aad\\|Key ID f76f66c3d4082792\\|Key ID 1ac4971355a34a82\\|Key ID 08dd962c1c711042\\|Key ID 5054e4a45a6340b3\\|Key ID e60d446e63405576\\|Key ID d246d6276afedf8f' | sort -nr | head -n 1 | cut -d\"|\" -f2`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "redhat_packages_gpg_last_installed": {
+        "description": "Install time of the most recently installed Red Hat signed package",
+        "role": "redhat_packages",
+        "collected_by": "`SIG=\"%{DSAHEADER:pgpsig}|%{RSAHEADER:pgpsig}|%{SIGGPG:pgpsig}|%{SIGPGP:pgpsig}\"; rpm --querytags 2>/dev/null | grep -qi openpgp && SIG=\"$SIG|%{OPENPGP:pgpsig}\"; rpm -qa --qf \"%{INSTALLTIME} $SIG |%{NAME}-%{VERSION} Installed:%{INSTALLTIME:date}\\n\" | grep 'Key ID 199e2f91fd431d51\\|Key ID 5326810137017186\\|Key ID 219180cddb42a60e\\|Key ID 7514f77d8366b0d9\\|Key ID 45689c882fa658e0\\|Key ID e1a4bd708a828aad\\|Key ID f76f66c3d4082792\\|Key ID 1ac4971355a34a82\\|Key ID 08dd962c1c711042\\|Key ID 5054e4a45a6340b3\\|Key ID e60d446e63405576\\|Key ID d246d6276afedf8f' | sort -nr | head -n 1 | cut -d\"|\" -f2`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "redhat_packages_gpg_num_installed_packages": {
+        "description": "The total number of installed RPM packages",
+        "role": "redhat_packages",
+        "collected_by": "`rpm -qa | wc -l`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "redhat_packages_gpg_num_rh_packages": {
+        "description": "The number of installed packages signed by Red Hat",
+        "role": "redhat_packages",
+        "collected_by": "`SIG=\"%{DSAHEADER:pgpsig}|%{RSAHEADER:pgpsig}|%{SIGGPG:pgpsig}|%{SIGPGP:pgpsig}\"; rpm --querytags 2>/dev/null | grep -qi openpgp && SIG=\"$SIG|%{OPENPGP:pgpsig}\"; rpm -qa --qf \"$SIG\\n\" 2> /dev/null | grep 'Key ID 199e2f91fd431d51\\|Key ID 5326810137017186\\|Key ID 219180cddb42a60e\\|Key ID 7514f77d8366b0d9\\|Key ID 45689c882fa658e0\\|Key ID e1a4bd708a828aad\\|Key ID f76f66c3d4082792\\|Key ID 1ac4971355a34a82\\|Key ID 08dd962c1c711042\\|Key ID 5054e4a45a6340b3\\|Key ID e60d446e63405576\\|Key ID d246d6276afedf8f' | wc -l`",
+        "internal": false,
+        "fingerprint_facts": {
+          "redhat_package_count": ""
+        }
+      },
+      "redhat_release_name": {
+        "description": "The name of the package providing redhat-release",
+        "role": "redhat_release",
+        "collected_by": "`rpm -q --queryformat \"%{NAME}\\n%{VERSION}\\n%{RELEASE}\\n\" --whatprovides redhat-release`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "redhat_release_release": {
+        "description": "The release of the package providing redhat-release",
+        "role": "redhat_release",
+        "collected_by": "`rpm -q --queryformat \"%{NAME}\\n%{VERSION}\\n%{RELEASE}\\n\" --whatprovides redhat-release`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "redhat_release_version": {
+        "description": "The version of the package providing redhat-release",
+        "role": "redhat_release",
+        "collected_by": "`rpm -q --queryformat \"%{NAME}\\n%{VERSION}\\n%{RELEASE}\\n\" --whatprovides redhat-release`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "rhel_version": {
+        "description": "The RHEL version identified from the installed product certificate",
+        "role": "installed_products",
+        "collected_by": "post-processed by `installed_products.ProcessRhelVersion`",
+        "internal": false,
+        "fingerprint_facts": {
+          "rhel_version": ""
+        }
+      },
+      "subman": {
+        "description": "The number of subscription-manager fact files present",
+        "role": "subman",
+        "collected_by": "`ls /etc/rhsm/facts 2>/dev/null | grep .facts | wc -l`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "subman_consumed": {
+        "description": "Subscriptions the system has consumed, by SKU and name",
+        "role": "subman",
+        "collected_by": "`subscription-manager list --consumed 2>/dev/null | grep -e '^SKU' -e '^Subscription Name' | sed -n -e 's/SKU\\s*.\\s*//p' -e 's/Subscription Name\\s*.\\s*//p' | awk '{ ORS = (NR%2 ? \" - \" {{\":\"}} RS) } 1'`",
+        "internal": false,
+        "fingerprint_facts": {
+          "entitlements": ""
+        }
+      },
+      "subman_cpu_core_per_socket": {
+        "description": "Cores per socket as reported by subscription-manager",
+        "role": "subman",
+        "collected_by": "`subscription-manager facts --list | grep '^cpu.core(s)_per_socket.' | sed -n -e 's/^.*cpu.core(s)_per_socket.\\s*//p'`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "subman_cpu_cpu": {
+        "description": "Logical processor count as reported by subscription-manager",
+        "role": "subman",
+        "collected_by": "`subscription-manager facts --list | grep '^cpu.cpu(s).' | sed -n -e 's/^.*cpu.cpu(s).\\s*//p'`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "subman_cpu_cpu_socket": {
+        "description": "Socket count as reported by subscription-manager",
+        "role": "subman",
+        "collected_by": "`subscription-manager facts --list | grep '^cpu.cpu_socket(s).' | sed -n -e 's/^.*cpu.cpu_socket(s).\\s*//p'`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "subman_overall_status": {
+        "description": "The overall subscription compliance status",
+        "role": "subman",
+        "collected_by": "`subscription-manager status | grep -e 'Overall Status:'| cut -d \":\" -f2`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "subman_virt_host_type": {
+        "description": "The virtualization host type reported by subscription-manager",
+        "role": "subman",
+        "collected_by": "`subscription-manager facts --list | grep '^virt.host_type.' | sed -n -e 's/^.*virt.host_type.\\s*//p'`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "subman_virt_is_guest": {
+        "description": "Whether subscription-manager considers the system a virtual guest",
+        "role": "subman",
+        "collected_by": "`subscription-manager facts --list | grep '^virt.is_guest.' | sed -n -e 's/^.*virt.is_guest.\\s*//p'`",
+        "internal": false,
+        "fingerprint_facts": {
+          "infrastructure_type": ""
+        }
+      },
+      "subman_virt_uuid": {
+        "description": "The virtual machine UUID reported by subscription-manager",
+        "role": "subman",
+        "collected_by": "`subscription-manager facts --list 2>/dev/null | grep '^virt.uuid.' | sed -n -e 's/^.*virt.uuid.\\s*//p'`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "subscription_manager_id": {
+        "description": "The system identity UUID registered with subscription-manager",
+        "role": "subman",
+        "collected_by": "`subscription-manager identity 2>/dev/null | grep 'system identity:' | sed 's/system identity:\\s*//'`",
+        "internal": false,
+        "fingerprint_facts": {
+          "subscription_manager_id": ""
+        }
+      },
+      "system_memory_bytes": {
+        "description": "Total system memory in bytes",
+        "role": "memory",
+        "collected_by": "`set -o pipefail cat /proc/meminfo | grep MemTotal | awk '{print $2}'`",
+        "internal": false,
+        "fingerprint_facts": {
+          "system_memory_bytes": ""
+        }
+      },
+      "system_purpose_json": {
+        "description": "The system purpose settings declared for the system",
+        "role": "system_purpose",
+        "collected_by": "`if [ -f /etc/rhsm/syspurpose/syspurpose.json ] ; then cat /etc/rhsm/syspurpose/syspurpose.json 2>/dev/null; fi`",
+        "internal": false,
+        "fingerprint_facts": {
+          "system_purpose": "",
+          "system_addons": "system_purpose_json__addons",
+          "system_role": "system_purpose_json__role",
+          "system_service_level_agreement": "system_purpose_json__service_level_agreement",
+          "system_usage_type": "system_purpose_json__usage"
+        }
+      },
+      "system_user_count": {
+        "description": "The number of user accounts on the system",
+        "role": "user_data",
+        "collected_by": "post-processed by `user_data.ProcessSystemUserCount`",
+        "internal": false,
+        "fingerprint_facts": {
+          "system_user_count": ""
+        }
+      },
+      "uname_all": {
+        "description": "The full output of uname -a",
+        "role": "uname",
+        "collected_by": "`uname -a`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "uname_hostname": {
+        "description": "The system hostname",
+        "role": "uname",
+        "collected_by": "`uname -n`",
+        "internal": false,
+        "fingerprint_facts": {
+          "name": ""
+        }
+      },
+      "uname_machine": {
+        "description": "The hardware architecture",
+        "role": "uname",
+        "collected_by": "`uname -m`",
+        "internal": false,
+        "fingerprint_facts": {
+          "architecture": ""
+        }
+      },
+      "user_has_sudo": {
+        "description": "Whether the scan credential has sudo privileges on the host",
+        "role": "check_dependencies",
+        "collected_by": "`echo \"user has sudo\" 2>/dev/null`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "virt_num_guests": {
+        "description": "The number of libvirt guests defined on the host",
+        "role": "virt",
+        "collected_by": "`command -v virsh`<br>`virsh -c qemu:///system --readonly list --all | wc -l`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "virt_num_running_guests": {
+        "description": "The number of libvirt guests currently running",
+        "role": "virt",
+        "collected_by": "`command -v virsh`<br>`virsh -c qemu:///system --readonly list --uuid | wc -l`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "virt_type": {
+        "description": "The virtualization technology the system runs under",
+        "role": "virt",
+        "collected_by": "post-processed by `virt.ProcessVirtType`",
+        "internal": false,
+        "fingerprint_facts": {
+          "virtualized_type": ""
+        }
+      },
+      "virt_virt": {
+        "description": "Whether the system is a virtual guest or a virtualization host",
+        "role": "virt",
+        "collected_by": "post-processed by `virt.ProcessVirtVirt`",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "virt_what": {
+        "description": "The raw output of virt-what",
+        "role": "virt_what",
+        "collected_by": "`virt-what`",
+        "internal": false,
+        "fingerprint_facts": {
+          "infrastructure_type": ""
+        }
+      },
+      "yum_enabled_repolist": {
+        "description": "The yum repositories enabled on the system",
+        "role": "redhat_packages",
+        "collected_by": "`yum -C repolist enabled 2> /dev/null`",
+        "internal": false,
+        "fingerprint_facts": {}
+      }
+    },
+    "satellite": {
+      "architecture": {
+        "description": "The hardware architecture reported by Satellite",
+        "role": "satellite",
+        "collected_by": "Satellite API",
+        "internal": false,
+        "fingerprint_facts": {
+          "architecture": ""
+        }
+      },
+      "cores": {
+        "description": "The number of CPU cores reported by Satellite",
+        "role": "satellite",
+        "collected_by": "Satellite API",
+        "internal": false,
+        "fingerprint_facts": {
+          "cpu_core_count": "",
+          "cpu_count": ""
+        }
+      },
+      "entitlements": {
+        "description": "The subscriptions the host consumes, each with its name, amount and validity dates",
+        "role": "satellite",
+        "collected_by": "Satellite API (host subscriptions)",
+        "internal": false,
+        "fingerprint_facts": {
+          "entitlements": ""
+        }
+      },
+      "errata_out_of_date": {
+        "description": "The count of errata the host is missing",
+        "role": "satellite",
+        "collected_by": "Satellite API",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "hostname": {
+        "description": "The host name recorded in Satellite",
+        "role": "satellite",
+        "collected_by": "Satellite API",
+        "internal": false,
+        "fingerprint_facts": {
+          "infrastructure_type": "",
+          "name": ""
+        }
+      },
+      "ip_addresses": {
+        "description": "IP addresses recorded for the host in Satellite",
+        "role": "satellite",
+        "collected_by": "Satellite API",
+        "internal": false,
+        "fingerprint_facts": {
+          "ip_addresses": ""
+        }
+      },
+      "is_virtualized": {
+        "description": "Whether Satellite considers the host virtualized",
+        "role": "satellite",
+        "collected_by": "Satellite API",
+        "internal": false,
+        "fingerprint_facts": {
+          "infrastructure_type": ""
+        }
+      },
+      "katello_agent_installed": {
+        "description": "Whether the Katello agent is installed on the host",
+        "role": "satellite",
+        "collected_by": "Satellite API",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "kernel_version": {
+        "description": "The running kernel version reported by Satellite",
+        "role": "satellite",
+        "collected_by": "Satellite API",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "last_checkin_time": {
+        "description": "When the host last checked in with Satellite",
+        "role": "satellite",
+        "collected_by": "Satellite API",
+        "internal": false,
+        "fingerprint_facts": {
+          "system_last_checkin_date": ""
+        }
+      },
+      "location": {
+        "description": "The Satellite location the host belongs to",
+        "role": "satellite",
+        "collected_by": "Satellite API",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "mac_addresses": {
+        "description": "MAC addresses recorded for the host in Satellite",
+        "role": "satellite",
+        "collected_by": "Satellite API",
+        "internal": false,
+        "fingerprint_facts": {
+          "mac_addresses": ""
+        }
+      },
+      "num_sockets": {
+        "description": "The number of CPU sockets reported by Satellite",
+        "role": "satellite",
+        "collected_by": "Satellite API",
+        "internal": false,
+        "fingerprint_facts": {
+          "cpu_socket_count": ""
+        }
+      },
+      "os_name": {
+        "description": "The operating system name reported by Satellite",
+        "role": "satellite",
+        "collected_by": "Satellite API",
+        "internal": false,
+        "fingerprint_facts": {
+          "is_redhat": "",
+          "os_name": ""
+        }
+      },
+      "os_release": {
+        "description": "The operating system release reported by Satellite",
+        "role": "satellite",
+        "collected_by": "Satellite API",
+        "internal": false,
+        "fingerprint_facts": {
+          "is_redhat": "",
+          "os_release": ""
+        }
+      },
+      "os_version": {
+        "description": "The operating system version reported by Satellite",
+        "role": "satellite",
+        "collected_by": "Satellite API",
+        "internal": false,
+        "fingerprint_facts": {
+          "os_version": ""
+        }
+      },
+      "packages_out_of_date": {
+        "description": "The count of packages the host could upgrade",
+        "role": "satellite",
+        "collected_by": "Satellite API",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "registration_time": {
+        "description": "When the host was registered with Satellite",
+        "role": "satellite",
+        "collected_by": "Satellite API",
+        "internal": false,
+        "fingerprint_facts": {
+          "system_creation_date": ""
+        }
+      },
+      "uuid": {
+        "description": "The unique identifier Satellite holds for the host",
+        "role": "satellite",
+        "collected_by": "Satellite API",
+        "internal": false,
+        "fingerprint_facts": {
+          "subscription_manager_id": ""
+        }
+      },
+      "virt_type": {
+        "description": "The virtualization type reported by Satellite",
+        "role": "satellite",
+        "collected_by": "Satellite API",
+        "internal": false,
+        "fingerprint_facts": {
+          "virtualized_type": ""
+        }
+      },
+      "virtual_host_name": {
+        "description": "The name of the hypervisor hosting this system, when Satellite reports one",
+        "role": "satellite",
+        "collected_by": "Satellite API (subscription facet virtual host)",
+        "internal": false,
+        "fingerprint_facts": {
+          "virtual_host_name": ""
+        }
+      },
+      "virtual_host_uuid": {
+        "description": "The unique identifier of the hypervisor hosting this system, when Satellite reports one",
+        "role": "satellite",
+        "collected_by": "Satellite API (subscription facet virtual host)",
+        "internal": false,
+        "fingerprint_facts": {
+          "virtual_host_uuid": ""
+        }
+      }
+    },
+    "vcenter": {
+      "vm.cluster": {
+        "description": "The cluster containing the virtual machine",
+        "role": "vm",
+        "collected_by": "pyVmomi (vm)",
+        "internal": false,
+        "fingerprint_facts": {
+          "vm_cluster": ""
+        }
+      },
+      "vm.cpu_count": {
+        "description": "Virtual CPUs allocated to the virtual machine",
+        "role": "vm",
+        "collected_by": "pyVmomi (vm)",
+        "internal": false,
+        "fingerprint_facts": {
+          "cpu_count": ""
+        }
+      },
+      "vm.datacenter": {
+        "description": "The datacenter containing the virtual machine",
+        "role": "vm",
+        "collected_by": "pyVmomi (vm)",
+        "internal": false,
+        "fingerprint_facts": {
+          "vm_datacenter": ""
+        }
+      },
+      "vm.dns_name": {
+        "description": "The DNS name reported by VMware Tools in the guest",
+        "role": "vm",
+        "collected_by": "pyVmomi (vm)",
+        "internal": false,
+        "fingerprint_facts": {
+          "name": "",
+          "vm_dns_name": ""
+        }
+      },
+      "vm.host.cpu_cores": {
+        "description": "CPU cores on the ESXi host running the virtual machine",
+        "role": "vm",
+        "collected_by": "pyVmomi (vm)",
+        "internal": false,
+        "fingerprint_facts": {
+          "vm_host_core_count": ""
+        }
+      },
+      "vm.host.cpu_count": {
+        "description": "CPU sockets on the ESXi host running the virtual machine",
+        "role": "vm",
+        "collected_by": "pyVmomi (vm)",
+        "internal": false,
+        "fingerprint_facts": {
+          "vm_host_socket_count": ""
+        }
+      },
+      "vm.host.cpu_threads": {
+        "description": "CPU threads on the ESXi host running the virtual machine",
+        "role": "vm",
+        "collected_by": "pyVmomi (vm)",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "vm.host.name": {
+        "description": "The name of the ESXi host running the virtual machine",
+        "role": "vm",
+        "collected_by": "pyVmomi (vm)",
+        "internal": false,
+        "fingerprint_facts": {
+          "virtual_host_name": ""
+        }
+      },
+      "vm.host.uuid": {
+        "description": "The unique identifier of the ESXi host running the virtual machine",
+        "role": "vm",
+        "collected_by": "pyVmomi (vm)",
+        "internal": false,
+        "fingerprint_facts": {
+          "virtual_host_uuid": ""
+        }
+      },
+      "vm.ip_addresses": {
+        "description": "IP addresses reported for the virtual machine",
+        "role": "vm",
+        "collected_by": "pyVmomi (vm)",
+        "internal": false,
+        "fingerprint_facts": {
+          "ip_addresses": ""
+        }
+      },
+      "vm.is_template": {
+        "description": "Whether the virtual machine is a template rather than a running guest",
+        "role": "vm",
+        "collected_by": "pyVmomi (vm)",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "vm.last_check_in": {
+        "description": "The time of the scan, recorded only when the virtual machine is powered on",
+        "role": "vm",
+        "collected_by": "pyVmomi (vm)",
+        "internal": false,
+        "fingerprint_facts": {
+          "system_last_checkin_date": ""
+        }
+      },
+      "vm.mac_addresses": {
+        "description": "MAC addresses of the virtual machine network adapters",
+        "role": "vm",
+        "collected_by": "pyVmomi (vm)",
+        "internal": false,
+        "fingerprint_facts": {
+          "mac_addresses": ""
+        }
+      },
+      "vm.memory_size": {
+        "description": "Memory allocated to the virtual machine",
+        "role": "vm",
+        "collected_by": "pyVmomi (vm)",
+        "internal": false,
+        "fingerprint_facts": {
+          "system_memory_bytes": ""
+        }
+      },
+      "vm.name": {
+        "description": "The virtual machine name as shown in vCenter",
+        "role": "vm",
+        "collected_by": "pyVmomi (vm)",
+        "internal": false,
+        "fingerprint_facts": {
+          "name": ""
+        }
+      },
+      "vm.os": {
+        "description": "The guest operating system reported for the virtual machine",
+        "role": "vm",
+        "collected_by": "pyVmomi (vm)",
+        "internal": false,
+        "fingerprint_facts": {
+          "is_redhat": "",
+          "os_release": ""
+        }
+      },
+      "vm.state": {
+        "description": "The power state of the virtual machine",
+        "role": "vm",
+        "collected_by": "pyVmomi (vm)",
+        "internal": false,
+        "fingerprint_facts": {
+          "vm_state": ""
+        }
+      },
+      "vm.uuid": {
+        "description": "The unique identifier of the virtual machine",
+        "role": "vm",
+        "collected_by": "pyVmomi (vm)",
+        "internal": false,
+        "fingerprint_facts": {
+          "vm_uuid": ""
+        }
+      },
+      "host.cluster": {
+        "description": "The cluster containing the ESXi host",
+        "role": "host",
+        "collected_by": "pyVmomi (host)",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "host.cpu_cores": {
+        "description": "CPU cores on the ESXi host",
+        "role": "host",
+        "collected_by": "pyVmomi (host)",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "host.cpu_count": {
+        "description": "CPU sockets on the ESXi host",
+        "role": "host",
+        "collected_by": "pyVmomi (host)",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "host.cpu_threads": {
+        "description": "CPU threads on the ESXi host",
+        "role": "host",
+        "collected_by": "pyVmomi (host)",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "host.datacenter": {
+        "description": "The datacenter containing the ESXi host",
+        "role": "host",
+        "collected_by": "pyVmomi (host)",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "host.name": {
+        "description": "The ESXi host name",
+        "role": "host",
+        "collected_by": "pyVmomi (host)",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "host.uuid": {
+        "description": "The unique identifier of the ESXi host",
+        "role": "host",
+        "collected_by": "pyVmomi (host)",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "cluster.datacenter": {
+        "description": "The datacenter containing the cluster",
+        "role": "cluster",
+        "collected_by": "pyVmomi (cluster)",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "cluster.name": {
+        "description": "The cluster name as shown in vCenter",
+        "role": "cluster",
+        "collected_by": "pyVmomi (cluster)",
+        "internal": false,
+        "fingerprint_facts": {}
+      }
+    },
+    "openshift": {
+      "cluster__uuid": {
+        "description": "The unique identifier of the OpenShift cluster",
+        "role": "cluster",
+        "collected_by": "OCP API (cluster)",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "cluster__version": {
+        "description": "The OpenShift version the cluster is running",
+        "role": "cluster",
+        "collected_by": "OCP API (cluster)",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "node__addresses": {
+        "description": "Network addresses reported for the node",
+        "role": "node",
+        "collected_by": "OCP API (node)",
+        "internal": false,
+        "fingerprint_facts": {
+          "ip_addresses": ""
+        }
+      },
+      "node__allocatable": {
+        "description": "Resources on the node available for scheduling workloads",
+        "role": "node",
+        "collected_by": "OCP API (node)",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "node__architecture": {
+        "description": "The hardware architecture of the node",
+        "role": "node",
+        "collected_by": "OCP API (node)",
+        "internal": false,
+        "fingerprint_facts": {
+          "architecture": ""
+        }
+      },
+      "node__capacity": {
+        "description": "The total CPU, memory and pod capacity of the node",
+        "role": "node",
+        "collected_by": "OCP API (node)",
+        "internal": false,
+        "fingerprint_facts": {
+          "cpu_count": "node__capacity__cpu"
+        }
+      },
+      "node__cluster_uuid": {
+        "description": "The identifier of the cluster the node belongs to",
+        "role": "node",
+        "collected_by": "OCP API (node)",
+        "internal": false,
+        "fingerprint_facts": {
+          "vm_cluster": ""
+        }
+      },
+      "node__creation_timestamp": {
+        "description": "When the node was added to the cluster",
+        "role": "node",
+        "collected_by": "OCP API (node)",
+        "internal": false,
+        "fingerprint_facts": {
+          "system_creation_date": ""
+        }
+      },
+      "node__kernel_version": {
+        "description": "The kernel version running on the node",
+        "role": "node",
+        "collected_by": "OCP API (node)",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "node__labels": {
+        "description": "Labels applied to the node, used to infer its role",
+        "role": "node",
+        "collected_by": "OCP API (node)",
+        "internal": false,
+        "fingerprint_facts": {
+          "system_role": ""
+        }
+      },
+      "node__machine_id": {
+        "description": "The machine identifier of the node",
+        "role": "node",
+        "collected_by": "OCP API (node)",
+        "internal": false,
+        "fingerprint_facts": {
+          "etc_machine_id": ""
+        }
+      },
+      "node__name": {
+        "description": "The node name within the cluster",
+        "role": "node",
+        "collected_by": "OCP API (node)",
+        "internal": false,
+        "fingerprint_facts": {
+          "name": ""
+        }
+      },
+      "node__operating_system": {
+        "description": "The operating system running on the node",
+        "role": "node",
+        "collected_by": "OCP API (node)",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "node__taints": {
+        "description": "Scheduling taints applied to the node",
+        "role": "node",
+        "collected_by": "OCP API (node)",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "node__unschedulable": {
+        "description": "Whether the node is marked unschedulable",
+        "role": "node",
+        "collected_by": "OCP API (node)",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "workloads": {
+        "description": "Workloads running in the cluster, collected when the feature is enabled",
+        "role": "cluster",
+        "collected_by": "OCP API (`retrieve_workloads`)<br>fields: container_images, init_container_images, kind, labels, name, namespace",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "operators": {
+        "description": "Operators installed in the cluster",
+        "role": "cluster",
+        "collected_by": "OCP API (`retrieve_operators`)",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "rhacm_metrics": {
+        "description": "Red Hat Advanced Cluster Management metrics reported by the cluster",
+        "role": "cluster",
+        "collected_by": "OCP API (`retrieve_rhacm_metrics`)",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "node_metrics": {
+        "description": "Node CPU and hyperthreading metrics queried from cluster Prometheus",
+        "role": "cluster",
+        "collected_by": "OCP Prometheus query",
+        "internal": false,
+        "fingerprint_facts": {}
+      }
+    },
+    "ansible": {
+      "comparison": {
+        "description": "A comparison of the hosts in the controller inventory against the hosts that have run automation",
+        "role": "ansible",
+        "collected_by": "computed during inspection",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "hosts": {
+        "description": "Hosts in the Ansible Controller inventory",
+        "role": "ansible",
+        "collected_by": "AAP API (`get_hosts`)",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "instance_details": {
+        "description": "Version and identity details of the Ansible Controller instance",
+        "role": "ansible",
+        "collected_by": "AAP API (`get_instance_details`)",
+        "internal": false,
+        "fingerprint_facts": {
+          "name": "instance_details__system_name",
+          "os_version": "instance_details__version"
+        }
+      },
+      "jobs": {
+        "description": "Job IDs and the unique hosts that have run automation; the job IDs are empty when the hosts come from host metrics",
+        "role": "ansible",
+        "collected_by": "computed during inspection",
+        "internal": false,
+        "fingerprint_facts": {}
+      }
+    },
+    "rhacs": {
+      "secured_units_current": {
+        "description": "The number of units RHACS is currently securing",
+        "role": "rhacs",
+        "collected_by": "RHACS API (`get_secured_units_current`)",
+        "internal": false,
+        "fingerprint_facts": {}
+      },
+      "secured_units_max": {
+        "description": "The highest number of units RHACS has secured",
+        "role": "rhacs",
+        "collected_by": "RHACS API (`get_secured_units_max`)",
+        "internal": false,
+        "fingerprint_facts": {}
+      }
+    }
+  }
+}

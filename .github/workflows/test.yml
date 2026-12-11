@@ -37,6 +37,7 @@ jobs:
         run: |
           make lock-main-requirements
           make check-requirements
+
   test:
     strategy:
       matrix:
@@ -46,6 +47,7 @@ jobs:
             check-db-migrations-needed,
             test-coverage,
             test-sudo-list,
+            test-fact-dictionary,
           ]
         python-version: ["3.12"]
     runs-on: ubuntu-latest
