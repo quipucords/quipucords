@@ -52,16 +52,13 @@ class MarkdownRenderer(BaseRenderer):
     charset = "utf-8"
 
     def render(self, data, accepted_media_type=None, renderer_context=None):
-        """Pass the already-rendered document straight through.
+        """Serialise an error body.
 
-        Error responses are the exception: DRF hands those over as a dict
-        (``{"detail": ...}``), which would otherwise reach the client as a
-        Python repr. Serialise those so the body stays readable.
+        A successful response never reaches this method: the view returns an
+        ``HttpResponse``, which bypasses rendering and streams the document
+        itself. What does arrive is DRF's error payload (``{"detail": ...}``),
+        which would otherwise reach the client as a Python repr.
         """
-        if data is None:
-            return b""
-        if isinstance(data, (str, bytes)):
-            return data
         return json.dumps(data, default=str)
 
 
