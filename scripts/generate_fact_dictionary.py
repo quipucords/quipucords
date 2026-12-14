@@ -11,9 +11,10 @@ quipucords itself, not by parsing source code:
   ``FingerprintTaskRunner._add_fact_to_fingerprint``);
 * post-processed network facts are named from the ``PROCESSORS`` registry.
 
-The only thing read from source files is the shell command behind each network
-fact, because those only exist in the Ansible role YAML. They are linked to
-their fact via Ansible's own ``register:`` name, not by proximity.
+The only things read from source files are the shell command behind each
+network fact and whether it needs elevated privileges, because those only
+exist in the Ansible role YAML. They are linked to their fact via Ansible's
+own ``register:`` name, not by proximity.
 
 Usage:
     python scripts/generate_fact_dictionary.py docs docs/fact-dictionary.md
@@ -120,6 +121,8 @@ class Fact:
     name: str
     role: str = ""
     collected_by: str = ""
+    # Whether elevated privileges are the only way to collect this fact.
+    requires_sudo: bool = False
     # ``(fingerprint_fact, nested_raw_key_or_empty)`` pairs.
     fingerprint_facts: list[tuple[str, str]] = field(default_factory=list)
 
@@ -127,6 +130,24 @@ class Fact:
     def is_internal(self) -> bool:
         """Whether this is an intermediate fact rather than a reported one."""
         return self.name.startswith("internal_")
+
+
+@dataclass
+class ParsedRoles:
+    """What the network Ansible roles declare, indexed by name.
+
+    :ivar registers: ``register:`` name -> the ``raw:`` commands filling it.
+    :ivar privileged: the ``register:`` names whose task runs with ``become``.
+    :ivar references: fact name -> the variable names its value refers to.
+    :ivar role_of: fact name -> the role that sets it.
+    :ivar expressions: fact name -> its ``set_fact`` value.
+    """
+
+    registers: dict[str, set[str]] = field(default_factory=dict)
+    privileged: set[str] = field(default_factory=set)
+    references: dict[str, set[str]] = field(default_factory=dict)
+    role_of: dict[str, str] = field(default_factory=dict)
+    expressions: dict[str, str] = field(default_factory=dict)
 
 
 # ---------------------------------------------------------------------------
@@ -137,20 +158,17 @@ class Fact:
 def _parse_roles():
     """Read the network Ansible roles.
 
-    :returns: tuple of (registers, references, roles, expressions) where
-        ``registers`` maps a ``register:`` name to the ``raw:`` commands that
-        produced it, ``references`` maps a fact name to the variable names its
-        value refers to, ``roles`` maps a fact name to the role that sets it,
-        and ``expressions`` maps a fact name to its ``set_fact`` value.
+    :returns: a :class:`ParsedRoles` of everything the roles declare.
 
     A register name can be assigned by more than one task -- the etc_release
     role fills ``internal_lsb_release`` from either of two commands, whichever
     its ``when:`` conditions select -- so every command is kept.
+
+    ``become: yes`` is what marks a task as needing elevated privileges on the
+    scanned host; the ``when: user_has_sudo`` guard most of them also carry
+    only decides whether the attempt is worth making.
     """
-    registers: dict[str, set[str]] = {}
-    references: dict[str, set[str]] = {}
-    roles: dict[str, str] = {}
-    expressions: dict[str, str] = {}
+    parsed = ParsedRoles()
 
     for playbook in sorted(REPO_ROOT.glob(ROLES_GLOB)):
         role = playbook.parent.parent.name
@@ -159,25 +177,27 @@ def _parse_roles():
             if not isinstance(task, dict):
                 continue
             if task.get("register") and task.get("raw"):
-                registers.setdefault(task["register"], set()).add(task["raw"])
+                parsed.registers.setdefault(task["register"], set()).add(task["raw"])
+                if task.get("become"):
+                    parsed.privileged.add(task["register"])
             set_fact = task.get("set_fact")
             if not isinstance(set_fact, dict):
                 continue
             for name, value in set_fact.items():
-                references.setdefault(name, set()).update(
+                parsed.references.setdefault(name, set()).update(
                     JINJA_NAME_RE.findall(str(value))
                 )
-                roles.setdefault(name, role)
-                expressions.setdefault(name, str(value))
+                parsed.role_of.setdefault(name, role)
+                parsed.expressions.setdefault(name, str(value))
 
-    return registers, references, roles, expressions
+    return parsed
 
 
-def _commands_for(name, registers, references, _seen=None):
-    """Resolve the raw command(s) a fact's value is derived from.
+def _registers_for(name, registers, references, _seen=None):
+    """Resolve the ``register:`` name(s) a fact's value is derived from.
 
     Follows Ansible's own ``register:`` links, transitively through
-    intermediate ``set_fact`` variables, so the command attributed to a fact is
+    intermediate ``set_fact`` variables, so the task attributed to a fact is
     the one it actually consumes rather than whichever one happens to appear
     above it in the file.
     """
@@ -186,13 +206,62 @@ def _commands_for(name, registers, references, _seen=None):
         return set()
     seen.add(name)
 
-    commands = set()
+    found = set()
     for referenced in references.get(name, ()):
         if referenced in registers:
-            commands |= registers[referenced]
+            found.add(referenced)
         elif referenced in references:
-            commands |= _commands_for(referenced, registers, references, seen)
-    return commands
+            found |= _registers_for(referenced, registers, references, seen)
+    return found
+
+
+def _commands_for(name, registers, references):
+    """Resolve the raw command(s) a fact's value is derived from."""
+    return {
+        command
+        for register in _registers_for(name, registers, references)
+        for command in registers[register]
+    }
+
+
+def _value_registers(name, parsed, processors, _seen=None):
+    """Resolve every register a fact's value can come from.
+
+    Beyond the links :func:`_registers_for` follows, a fact whose value a
+    Processor computes is only a sentinel in the role itself: the data really
+    comes from the facts the processor declares as its dependencies, so those
+    are followed too, transitively and in the same way.
+    """
+    seen = _seen if _seen is not None else set()
+    if name in seen:
+        return set()
+    seen.add(name)
+    try:
+        found = _registers_for(name, parsed.registers, parsed.references)
+        if found:
+            return found
+        for dep in getattr(processors.get(name), "DEPS", ()):
+            found |= _value_registers(dep, parsed, processors, seen)
+        return found
+    finally:
+        # A register reached down one dependency may also be reachable down
+        # the next, so only an unfinished branch is off limits.
+        seen.discard(name)
+
+
+def _requires_sudo(name, parsed, processors):
+    """Whether elevated privileges are the only way to collect a fact.
+
+    True when the fact resolves to at least one task and *every* one of them
+    runs with ``become``. A fact that also has an unprivileged path is
+    collected either way, so it does not require sudo even though one of its
+    tasks uses it: the ifconfig role gathers ``ifconfig_mac_addresses`` with a
+    privileged task or an unprivileged one depending on what the scan user
+    can do, and ``cpu_socket_count`` falls back from dmidecode to
+    ``/proc/cpuinfo``.
+    """
+    sources = _value_registers(name, parsed, processors)
+    return bool(sources) and sources <= parsed.privileged
 
 
 def _clean_command(command):
@@ -239,16 +308,16 @@ def network_facts():
     """Collect network scan facts, with the command or processor behind each."""
     from scanner.network.processing import process
 
-    registers, references, roles, expressions = _parse_roles()
+    parsed = _parse_roles()
 
     facts = []
-    for name in sorted(references):
+    for name in sorted(parsed.references):
         if name == ROLE_MARKER_FACT:
             continue
 
         commands = sorted(
             _clean_command(command)
-            for command in _commands_for(name, registers, references)
+            for command in _commands_for(name, parsed.registers, parsed.references)
         )
         processor = process.PROCESSORS.get(name)
 
@@ -259,10 +328,17 @@ def network_facts():
             collected_by = f"post-processed by `{module}.{processor.__name__}`"
         else:
             collected_by = _describe_expression(
-                name, expressions.get(name, ""), references
+                name, parsed.expressions.get(name, ""), parsed.references
             )
 
-        facts.append(Fact(name=name, role=roles[name], collected_by=collected_by))
+        facts.append(
+            Fact(
+                name=name,
+                role=parsed.role_of[name],
+                collected_by=collected_by,
+                requires_sudo=_requires_sudo(name, parsed, process.PROCESSORS),
+            )
+        )
     return facts
 
 
@@ -631,6 +707,9 @@ def build_data(all_facts):
                 "description": _described(described, source_type, fact.name),
                 "role": fact.role,
                 "collected_by": fact.collected_by,
+                # Only the network scan runs commands on the scanned host, so
+                # this is always false for the API-based source types.
+                "requires_sudo": fact.requires_sudo,
                 "internal": fact.is_internal,
                 # {fingerprint fact: nested raw key it came from, or ""}.
                 # A mapping rather than a formatted string: one line per
