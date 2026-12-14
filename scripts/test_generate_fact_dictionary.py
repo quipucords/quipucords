@@ -11,9 +11,11 @@ from scripts.generate_fact_dictionary import (
     FIX_COMMAND,
     SOURCE_LABELS,
     Fact,
+    ParsedRoles,
     _clean_command,
     _commands_for,
     _describe_expression,
+    _requires_sudo,
     attach_fingerprints,
     build_data,
     collect_facts,
@@ -96,8 +98,7 @@ class TestCommandResolution:
 
     def test_reused_register_is_parsed_from_the_roles(self):
         """The etc_release role really does assign one register twice."""
-        registers, _, _, _ = gfd._parse_roles()
-        assert len(registers["internal_lsb_release"]) == 2
+        assert len(gfd._parse_roles().registers["internal_lsb_release"]) == 2
 
     def test_tolerates_reference_cycles(self):
         """A reference cycle terminates instead of recursing forever."""
@@ -121,6 +122,114 @@ class TestCommandResolution:
     def test_clean_command(self, raw, expected):
         """Locale prefixes are stripped and whitespace collapsed."""
         assert _clean_command(raw) == expected
+
+
+class _FakeProcessor:
+    """A post-processor that computes its fact from other facts."""
+
+    def __init__(self, *deps):
+        self.DEPS = deps
+
+
+class TestRequiresSudo:
+    """Tests for deciding whether a fact can only be collected with sudo."""
+
+    def test_only_privileged_task(self):
+        """A fact gathered by a single become task requires sudo."""
+        parsed = ParsedRoles(
+            registers={"internal_cmd": {"ls /root"}},
+            privileged={"internal_cmd"},
+            references={"a_fact": {"internal_cmd"}},
+        )
+        assert _requires_sudo("a_fact", parsed, {}) is True
+
+    def test_unprivileged_alternative(self):
+        """A fact with a non-sudo path too is collected either way."""
+        parsed = ParsedRoles(
+            registers={"sudo_cmd": {"ifconfig -a"}, "user_cmd": {"ifconfig -a"}},
+            privileged={"sudo_cmd"},
+            references={"a_fact": {"sudo_cmd", "user_cmd"}},
+        )
+        assert _requires_sudo("a_fact", parsed, {}) is False
+
+    def test_no_task_at_all(self):
+        """A constant or controller-side fact needs nothing on the host."""
+        parsed = ParsedRoles(references={"a_fact": {"some_literal"}})
+        assert _requires_sudo("a_fact", parsed, {}) is False
+
+    def test_follows_processor_dependencies(self):
+        """A post-processed fact is only a sentinel; its deps hold the data."""
+        parsed = ParsedRoles(
+            registers={"internal_cmd": {"cat /etc/shadow"}},
+            privileged={"internal_cmd"},
+            references={
+                "a_fact": {"QUIPUCORDS_FORCE_POST_PROCESS"},
+                "internal_dep": {"internal_cmd"},
+            },
+        )
+        processors = {"a_fact": _FakeProcessor("internal_dep")}
+        assert _requires_sudo("a_fact", parsed, processors) is True
+        # Without the processor there is nothing to follow, so nothing is
+        # claimed about the fact.
+        assert _requires_sudo("a_fact", parsed, {}) is False
+
+    def test_follows_processor_dependencies_transitively(self):
+        """A dependency that is itself post-processed is followed on."""
+        parsed = ParsedRoles(
+            registers={"internal_cmd": {"dmidecode"}},
+            privileged={"internal_cmd"},
+            references={
+                "outer": {"QUIPUCORDS_FORCE_POST_PROCESS"},
+                "inner": {"QUIPUCORDS_FORCE_POST_PROCESS"},
+                "internal_dep": {"internal_cmd"},
+            },
+        )
+        processors = {
+            "outer": _FakeProcessor("inner"),
+            "inner": _FakeProcessor("internal_dep"),
+        }
+        assert _requires_sudo("outer", parsed, processors) is True
+
+    def test_tolerates_dependency_cycles(self):
+        """Two processors depending on each other terminate."""
+        parsed = ParsedRoles(references={"a": set(), "b": set()})
+        processors = {"a": _FakeProcessor("b"), "b": _FakeProcessor("a")}
+        assert _requires_sudo("a", parsed, processors) is False
+
+    @pytest.mark.parametrize(
+        "name,expected",
+        [
+            # Only reachable by reading /root under sudo.
+            ("date_anaconda_log", True),
+            # /etc/passwd is read with become, then post-processed.
+            ("system_user_count", True),
+            # dmidecode needs sudo, and every dmi fact comes from it.
+            ("dmi_system_uuid", True),
+            # /proc/cpuinfo is world readable.
+            ("cpu_count", False),
+            # Gathered by a sudo task or an unprivileged one.
+            ("ifconfig_mac_addresses", False),
+            # Post-processed, but falls back to /proc/cpuinfo.
+            ("cpu_socket_count", False),
+        ],
+    )
+    def test_against_the_real_roles(self, name, expected):
+        """Spot check facts whose privileges are known from the roles."""
+        facts = {fact.name: fact for fact in collect_facts()["network"]}
+        assert facts[name].requires_sudo is expected
+
+    def test_api_sources_never_require_sudo(self):
+        """Nothing but the network scan runs commands on a scanned host."""
+        all_facts = collect_facts()
+        for source_type in set(ALL_SOURCE_TYPES) - {"network"}:
+            for fact in all_facts[source_type]:
+                assert fact.requires_sudo is False, f"{source_type}.{fact.name}"
+
+    def test_some_network_facts_require_sudo(self):
+        """A parsing change that silently flags nothing would be invisible."""
+        facts = collect_facts()["network"]
+        assert any(fact.requires_sudo for fact in facts)
+        assert not all(fact.requires_sudo for fact in facts)
 
 
 class TestDescribeExpression:
@@ -328,11 +437,13 @@ class TestStructuredData:
             "description",
             "role",
             "collected_by",
+            "requires_sudo",
             "internal",
             "fingerprint_facts",
         }
         assert fact["role"] == "cpu"
         assert fact["internal"] is False
+        assert fact["requires_sudo"] is False
         assert fact["description"]
 
     def test_fingerprint_facts_is_a_mapping(self):
@@ -348,6 +459,12 @@ class TestStructuredData:
         assert data["sources"]["openshift"]["node__capacity"]["fingerprint_facts"] == {
             "cpu_count": "node__capacity__cpu"
         }
+
+    def test_sudo_requirement_is_flagged(self):
+        """A consumer can tell which facts an unprivileged scan will miss."""
+        network = build_data(collect_facts())["sources"]["network"]
+        assert network["date_anaconda_log"]["requires_sudo"] is True
+        assert network["cpu_count"]["requires_sudo"] is False
 
     def test_internal_facts_are_flagged(self):
         """A consumer should not need to know the naming convention."""
@@ -475,6 +592,7 @@ class TestDocument:
                         "description": "A described fact",
                         "role": "a_role",
                         "collected_by": "`echo hi`",
+                        "requires_sudo": False,
                         "internal": False,
                         "fingerprint_facts": {"fp": "", "fp2": "nested__key"},
                     }
