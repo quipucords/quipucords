@@ -196,6 +196,48 @@ class TestRequiresSudo:
         processors = {"a": _FakeProcessor("b"), "b": _FakeProcessor("a")}
         assert _requires_sudo("a", parsed, processors) is False
 
+    def test_unprivileged_loop_over_a_privileged_list(self):
+        """A loop over a list only sudo can fill collects nothing without it.
+
+        The task itself needs no privileges, but a loop over an empty list
+        runs zero times, so the fact is unreachable all the same.
+        """
+        parsed = ParsedRoles(
+            registers={"find_cmd": {"locate thing"}, "read_cmd": {"cat {{ item }}"}},
+            privileged={"find_cmd"},
+            prerequisites={"read_cmd": {"candidates"}},
+            references={"candidates": {"find_cmd"}, "a_fact": {"read_cmd"}},
+        )
+        assert _requires_sudo("a_fact", parsed, {}) is True
+
+    def test_unprivileged_loop_over_an_unprivileged_list(self):
+        """The prerequisite only carries a requirement it has itself."""
+        parsed = ParsedRoles(
+            registers={"find_cmd": {"find /opt"}, "read_cmd": {"cat {{ item }}"}},
+            prerequisites={"read_cmd": {"candidates"}},
+            references={"candidates": {"find_cmd"}, "a_fact": {"read_cmd"}},
+        )
+        assert _requires_sudo("a_fact", parsed, {}) is False
+
+    def test_literal_loop_is_no_prerequisite(self):
+        """A loop over a hard-coded list of paths can never be empty."""
+        parsed = gfd._parse_roles()
+        # The jboss_eap role searches a literal list of well-known paths.
+        assert "internal_jboss_eap_common_files" not in parsed.prerequisites
+        # ... while its sibling tasks iterate a fact.
+        assert parsed.prerequisites["internal_eap_home_version_txt"] == {
+            "eap_home_candidates"
+        }
+
+    def test_tolerates_prerequisite_cycles(self):
+        """A loop whose list is built from the loop's own fact terminates."""
+        parsed = ParsedRoles(
+            registers={"a_cmd": {"echo a"}, "b_cmd": {"echo b"}},
+            prerequisites={"a_cmd": {"b"}, "b_cmd": {"a"}},
+            references={"a": {"a_cmd"}, "b": {"b_cmd"}},
+        )
+        assert _requires_sudo("a", parsed, {}) is False
+
     @pytest.mark.parametrize(
         "name,expected",
         [
@@ -205,12 +247,22 @@ class TestRequiresSudo:
             ("system_user_count", True),
             # dmidecode needs sudo, and every dmi fact comes from it.
             ("dmi_system_uuid", True),
+            # Read by an unprivileged cat, but only over EAP_HOME candidates
+            # that nothing but a privileged task can find.
+            ("eap5_home_version_txt", True),
+            ("eap5_home_readme_html", True),
+            ("eap5_home_ls_jboss_as", True),
+            ("eap5_home_candidates", True),
             # /proc/cpuinfo is world readable.
             ("cpu_count", False),
             # Gathered by a sudo task or an unprivileged one.
             ("ifconfig_mac_addresses", False),
             # Post-processed, but falls back to /proc/cpuinfo.
             ("cpu_socket_count", False),
+            # Also a loop over candidates, but unprivileged `find` locates
+            # them, so the loop runs with or without sudo.
+            ("jws_home_candidates", False),
+            ("jws_installed_with_rpm", False),
         ],
     )
     def test_against_the_real_roles(self, name, expected):

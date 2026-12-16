@@ -56,6 +56,8 @@ ERROR_TITLE = "Fact dictionary is out of date"
 ROLE_MARKER_FACT = "internal_host_started_processing_role"
 # Sentinel an Ansible role sets when the value is computed by a Processor.
 POST_PROCESS_SENTINEL = "QUIPUCORDS_FORCE_POST_PROCESS"
+# The keys an Ansible task loops over, whichever spelling the role uses.
+LOOP_KEYS = ("with_items", "loop")
 
 JINJA_NAME_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 LOCALE_PREFIX_RE = re.compile(r"^export\s+LANG=C\s+LC_ALL=C(\s+TERM=dumb)?;\s*")
@@ -138,6 +140,7 @@ class ParsedRoles:
 
     :ivar registers: ``register:`` name -> the ``raw:`` commands filling it.
     :ivar privileged: the ``register:`` names whose task runs with ``become``.
+    :ivar prerequisites: ``register:`` name -> the facts its loop iterates.
     :ivar references: fact name -> the variable names its value refers to.
     :ivar role_of: fact name -> the role that sets it.
     :ivar expressions: fact name -> its ``set_fact`` value.
@@ -145,6 +148,7 @@ class ParsedRoles:
 
     registers: dict[str, set[str]] = field(default_factory=dict)
     privileged: set[str] = field(default_factory=set)
+    prerequisites: dict[str, set[str]] = field(default_factory=dict)
     references: dict[str, set[str]] = field(default_factory=dict)
     role_of: dict[str, str] = field(default_factory=dict)
     expressions: dict[str, str] = field(default_factory=dict)
@@ -167,6 +171,11 @@ def _parse_roles():
     ``become: yes`` is what marks a task as needing elevated privileges on the
     scanned host; the ``when: user_has_sudo`` guard most of them also carry
     only decides whether the attempt is worth making.
+
+    A looping task is recorded as depending on whatever its loop iterates,
+    because a loop over an empty list runs nothing at all. Only a loop over a
+    Jinja expression counts: the roles also loop over literal path lists,
+    which are never empty and so are no prerequisite for anything.
     """
     parsed = ParsedRoles()
 
@@ -180,6 +189,12 @@ def _parse_roles():
                 parsed.registers.setdefault(task["register"], set()).add(task["raw"])
                 if task.get("become"):
                     parsed.privileged.add(task["register"])
+                for key in LOOP_KEYS:
+                    loop = str(task.get(key, ""))
+                    if "{{" in loop:
+                        parsed.prerequisites.setdefault(task["register"], set()).update(
+                            JINJA_NAME_RE.findall(loop)
+                        )
             set_fact = task.get("set_fact")
             if not isinstance(set_fact, dict):
                 continue
@@ -249,19 +264,39 @@ def _value_registers(name, parsed, processors, _seen=None):
         seen.discard(name)
 
 
-def _requires_sudo(name, parsed, processors):
+def _requires_sudo(name, parsed, processors, _seen=None):
     """Whether elevated privileges are the only way to collect a fact.
 
-    True when the fact resolves to at least one task and *every* one of them
-    runs with ``become``. A fact that also has an unprivileged path is
-    collected either way, so it does not require sudo even though one of its
-    tasks uses it: the ifconfig role gathers ``ifconfig_mac_addresses`` with a
-    privileged task or an unprivileged one depending on what the scan user
-    can do, and ``cpu_socket_count`` falls back from dmidecode to
-    ``/proc/cpuinfo``.
+    Two quite different things make a fact unreachable without sudo, and the
+    roles combine them, so both are resolved here:
+
+    * every task that can produce the value runs with ``become``. The
+      qualifier matters -- a fact with an unprivileged path too is collected
+      either way, so it does not require sudo even though one of its tasks
+      uses it. The ifconfig role gathers ``ifconfig_mac_addresses`` with a
+      privileged task or an unprivileged one depending on what the scan user
+      can do, and ``cpu_socket_count`` falls back from dmidecode to
+      ``/proc/cpuinfo``. Those alternatives are an either/or.
+    * a task's loop iterates a fact that itself requires sudo. That is not an
+      alternative but a prerequisite: the three ``eap5_home_*`` facts are read
+      by unprivileged ``cat`` and ``ls`` tasks, but only over the EAP_HOME
+      candidates, and every task that can find a candidate needs sudo. No
+      sudo, no candidates, no iterations, no facts.
     """
-    sources = _value_registers(name, parsed, processors)
-    return bool(sources) and sources <= parsed.privileged
+    seen = _seen if _seen is not None else set()
+    if name in seen:
+        return False
+    seen.add(name)
+
+    registers = _value_registers(name, parsed, processors)
+    if registers and registers <= parsed.privileged:
+        return True
+
+    return any(
+        _requires_sudo(prerequisite, parsed, processors, seen)
+        for register in sorted(registers)
+        for prerequisite in sorted(parsed.prerequisites.get(register, ()))
+    )
 
 
 def _clean_command(command):
