@@ -729,6 +729,8 @@ def run_with_result_store(scan_task, scan_job, result_store: ConnectResultStore)
     credentials = source["credentials"]
 
     remaining_hosts = result_store.remaining_hosts()
+    initial_host_count = len(remaining_hosts)
+    last_failure_message = None
 
     for cred_id in credentials:
         credential = Credential.objects.get(pk=cred_id)
@@ -750,8 +752,18 @@ def run_with_result_store(scan_task, scan_job, result_store: ConnectResultStore)
                     forks=forks,
                     ssh_keyfile=ssh_keyfile,
                 )
-                if scan_result != ScanTask.COMPLETED:
+                # A credential that fails to authenticate (ScanTask.FAILED)
+                # must not abort the task: the remaining hosts have to be
+                # retried with the next credential. Only a cancellation stops
+                # the loop immediately.
+                if scan_result == ScanTask.CANCELED:
                     return scan_message, scan_result
+                if scan_result == ScanTask.FAILED:
+                    # Keep the reason this credential failed so a specific
+                    # message (e.g. a timeout) survives when no later credential
+                    # connects. Authentication-only failures already carry the
+                    # generic "No successful connections" message.
+                    last_failure_message = scan_message
             except AnsibleRunnerException as ansible_error:
                 remaining_hosts_str = ", ".join(result_store.remaining_hosts())
                 error_message = (
@@ -763,6 +775,12 @@ def run_with_result_store(scan_task, scan_job, result_store: ConnectResultStore)
         remaining_hosts = result_store.remaining_hosts()
 
         logger.debug("Failed systems: %s", remaining_hosts)
+
+    # If there were hosts to scan but none connected successfully with any
+    # credential, the whole connection task failed. Keep the most recent
+    # failure reason so a specific message (e.g. a timeout) is not lost.
+    if initial_host_count and not scan_task.systems_scanned:
+        return last_failure_message or "No successful connections", ScanTask.FAILED
 
     for host in remaining_hosts:
         # We haven't connected to these hosts with any
