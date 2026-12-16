@@ -227,7 +227,7 @@
         "description": "Contents of the jboss-as directory in each JBoss EAP 5 candidate home",
         "role": "jboss_eap5",
         "collected_by": "`ls -1 '{{ item }}/jboss-as' 2>/dev/null`",
-        "requires_sudo": false,
+        "requires_sudo": true,
         "internal": false,
         "fingerprint_facts": {}
       },
@@ -235,7 +235,7 @@
         "description": "The readme.html file in each JBoss EAP 5 candidate home, used for version detection",
         "role": "jboss_eap5",
         "collected_by": "`cat '{{ item }}/readme.html' 2>/dev/null`",
-        "requires_sudo": false,
+        "requires_sudo": true,
         "internal": false,
         "fingerprint_facts": {}
       },
@@ -259,7 +259,7 @@
         "description": "The version.txt file in each JBoss EAP 5 candidate home",
         "role": "jboss_eap5",
         "collected_by": "`cat '{{ item }}/version.txt' 2>/dev/null`",
-        "requires_sudo": false,
+        "requires_sudo": true,
         "internal": false,
         "fingerprint_facts": {}
       },
