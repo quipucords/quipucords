@@ -15,8 +15,11 @@ import pytest
 
 from api.connresult.model import SystemConnectionResult
 from api.models import Credential, Scan, ScanTask, Source
+from api.source.serializer import SourceSerializer
+from constants import DataSources
 from scanner.network.inspect import ConnectResultStore, run_with_result_store
 from scanner.network.utils import construct_inventory
+from tests.factories import CredentialFactory
 from tests.scanner.test_util import create_scan_job
 
 
@@ -245,6 +248,130 @@ def test_connect_runner_some_hosts_unreachable(
     _, result = run_with_result_store(connect_scan_task, scan_job, result_store)
     assert mock_run.call_count == len(group_names)
     assert result == ScanTask.COMPLETED
+
+
+@pytest.fixture
+def network_source_multi_cred(faker, db) -> Source:
+    """Return a single-host network source with six credentials.
+
+    The credentials are interchangeable: which one connects is decided by the
+    mocked _connect in each test. The fixture makes no assumption about the
+    order in which the credentials are serialized or iterated, because
+    Credential does not define a model ordering.
+    """
+    source = Source.objects.create(
+        name="multi-cred-source", port=faker.pyint(), hosts=[faker.ipv4()]
+    )
+    for _ in range(6):
+        source.credentials.add(
+            CredentialFactory(cred_type=DataSources.NETWORK, with_ssh_key=True)
+        )
+    return source
+
+
+@pytest.mark.django_db
+@patch("scanner.network.inspect._connect")
+def test_run_with_result_store_tries_all_credentials_until_success(
+    mock_connect, network_source_multi_cred
+):
+    """A valid credential must be tried even when earlier credentials fail.
+
+    Regression test for DISCOVERY-1109: run_with_result_store used to abort on
+    the first credential that failed to authenticate, so a valid credential
+    placed after failing ones was never attempted and the scan failed.
+
+    To avoid depending on an unspecified credential order, the credential the
+    loop reaches last is read from the same serializer run_with_result_store
+    uses. Only that last credential connects; every earlier one fails. The test
+    therefore fails if the loop stops before reaching the last credential.
+    """
+    source = network_source_multi_cred
+    scan_job, connect_scan_task = create_scan_job(source)
+    result_store = ConnectResultStore(connect_scan_task)
+
+    host = source.hosts[0]
+    # Same credential order run_with_result_store iterates over.
+    serialized_credential_ids = SourceSerializer(source).data["credentials"]
+    last_credential_id = serialized_credential_ids[-1]
+    attempted_credential_ids = []
+
+    def fake_connect(*, credential, **kwargs):
+        attempted_credential_ids.append(credential.id)
+        if credential.id == last_credential_id:
+            result_store.record_result(
+                host, source, credential, SystemConnectionResult.SUCCESS
+            )
+            return None, ScanTask.COMPLETED
+        return "No successful connections", ScanTask.FAILED
+
+    mock_connect.side_effect = fake_connect
+    _, result = run_with_result_store(connect_scan_task, scan_job, result_store)
+
+    assert result == ScanTask.COMPLETED
+    expected_ids = set(serialized_credential_ids)
+    # Every credential was attempted exactly once, and the only one that
+    # connects is the one the loop reaches last.
+    assert set(attempted_credential_ids) == expected_ids
+    assert len(attempted_credential_ids) == len(expected_ids)
+    assert attempted_credential_ids[-1] == last_credential_id
+
+
+@pytest.mark.django_db
+@patch("scanner.network.inspect._connect")
+def test_run_with_result_store_all_credentials_fail(
+    mock_connect, network_source_multi_cred
+):
+    """When every credential fails on every host, the task still fails.
+
+    Companion to the DISCOVERY-1109 regression test: iterating past a failed
+    credential must not turn an all-failure scan into a success, and every
+    credential must still be attempted.
+    """
+    source = network_source_multi_cred
+    scan_job, connect_scan_task = create_scan_job(source)
+    result_store = ConnectResultStore(connect_scan_task)
+
+    attempted_credential_ids = []
+
+    def fake_connect(*, credential, **kwargs):
+        attempted_credential_ids.append(credential.id)
+        return "No successful connections", ScanTask.FAILED
+
+    mock_connect.side_effect = fake_connect
+    message, result = run_with_result_store(connect_scan_task, scan_job, result_store)
+
+    assert result == ScanTask.FAILED
+    assert message == "No successful connections"
+    expected_ids = set(source.credentials.values_list("id", flat=True))
+    assert set(attempted_credential_ids) == expected_ids
+    assert len(attempted_credential_ids) == len(expected_ids)
+
+
+@pytest.mark.django_db
+@patch("scanner.network.inspect._connect")
+def test_run_with_result_store_preserves_specific_failure_message(
+    mock_connect, network_source_multi_cred
+):
+    """A specific failure reason (e.g. a timeout) must survive to the result.
+
+    When _connect returns FAILED with a specific message and no credential
+    connects, run_with_result_store should surface that message rather than the
+    generic "No successful connections".
+    """
+    source = network_source_multi_cred
+    scan_job, connect_scan_task = create_scan_job(source)
+    result_store = ConnectResultStore(connect_scan_task)
+
+    timeout_message = "Connect scan timed out."
+
+    def fake_connect(*, credential, **kwargs):
+        return timeout_message, ScanTask.FAILED
+
+    mock_connect.side_effect = fake_connect
+    message, result = run_with_result_store(connect_scan_task, scan_job, result_store)
+
+    assert result == ScanTask.FAILED
+    assert message == timeout_message
 
 
 @pytest.mark.django_db
